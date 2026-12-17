@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDebounce } from "../hooks/useDebounce";
 import { useAuth } from "../context/AuthContext"; 
@@ -54,35 +54,44 @@ const Navbar = () => {
     return rawName.trim().split(/[\s._-]+/)[0];
   };
 
-  const fetchSearch = useCallback(async (query) => {
-    setIsLoading(true);
-    setErrorMessage("");
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/search/multi?query=${encodeURIComponent(query)}&language=en-US`,
-        API_OPTIONS
-      );
-      const data = await response.json();
-      const filtered = (data.results || []).filter(
-        (item) => item.media_type === "movie" || item.media_type === "tv"
-      );
-      setSearchResults(filtered);
-      if (!filtered.length) setErrorMessage("No results found");
-    } catch {
-      setErrorMessage("Error fetching results");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
+  // One request per debounced term. The cleanup aborts the previous request, so a
+  // slow response for an older term can never replace the results for the newer one.
   useEffect(() => {
-    if (debouncedSearchTerm) {
-      fetchSearch(debouncedSearchTerm);
-    } else {
+    if (!debouncedSearchTerm) {
       setSearchResults([]);
       setErrorMessage("");
+      return;
     }
-  }, [debouncedSearchTerm, fetchSearch]);
+
+    const controller = new AbortController();
+    const fetchSearch = async () => {
+      setIsLoading(true);
+      setErrorMessage("");
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/search/multi?query=${encodeURIComponent(debouncedSearchTerm)}&language=en-US`,
+          { ...API_OPTIONS, signal: controller.signal }
+        );
+        if (!response.ok) throw new Error(`Search failed: ${response.status}`);
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        const filtered = (data.results || []).filter(
+          (item) => item.media_type === "movie" || item.media_type === "tv"
+        );
+        setSearchResults(filtered);
+        if (!filtered.length) setErrorMessage("No results found");
+      } catch {
+        if (controller.signal.aborted) return;
+        setSearchResults([]);
+        setErrorMessage("Error fetching results");
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+
+    fetchSearch();
+    return () => controller.abort();
+  }, [debouncedSearchTerm]);
 
   // Combined Outside Click Handler for Search and Profile Dropdown
   useEffect(() => {
@@ -265,7 +274,7 @@ const Navbar = () => {
                     <div className="relative">
                       <ul className="max-h-[65vh] overflow-y-auto">
                         {searchResults.map((item) => (
-                          <li key={item.id} onClick={closeSearch}>
+                          <li key={`${item.media_type}-${item.id}`} onClick={closeSearch}>
                             {item.media_type === "movie" ? (
                               <MovieCard movie={item} className="moviesearch-card-nav" />
                             ) : (

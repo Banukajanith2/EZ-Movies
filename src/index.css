@@ -1772,3 +1772,15 @@
 .default-avatar-figure { fill: color-mix(in srgb, var(--brand-text) 38%, var(--surface)); }
 .dark .default-avatar-bg { fill: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .dark .default-avatar-figure { fill: color-mix(in srgb, var(--brand-text) 30%, var(--surface)); }
+
+/* ==========================================================================
+   LOAD ERROR — inline "couldn't load, try again" box (home sliders, hero)
+   ========================================================================== */
+.load-error {
+  @apply flex flex-col sm:flex-row items-center justify-center gap-3 py-8 px-4 my-3 text-sm text-muted
+         rounded-xl border border-dashed border-brand-text/15;
+}
+.load-error-retry {
+  @apply px-4 py-1.5 rounded-full text-sm font-medium text-white bg-accent hover:opacity-90 cursor-pointer
+         transition-opacity;
+}

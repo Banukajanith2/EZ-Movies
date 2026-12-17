@@ -350,6 +350,8 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
 // ── MAIN CAROUSEL CONTAINER COMPONENT ────────────────────────────────────────
 const HeroCarousel = () => {
   const [items, setItems] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const swiperRef = useRef(null);
@@ -376,13 +378,17 @@ const HeroCarousel = () => {
   };
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchHero = async () => {
+      setFailed(false);
       try {
         const response = await fetch(
           `${API_BASE_URL}/trending/all/week?language=en-US`,
-          API_OPTIONS
+          { ...API_OPTIONS, signal: controller.signal }
         );
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
+        if (controller.signal.aborted) return;
         const withBackdrop = (data.results || [])
           .filter(
             (item) =>
@@ -391,12 +397,31 @@ const HeroCarousel = () => {
           )
           .slice(0, 20);
         setItems(withBackdrop);
+        if (!withBackdrop.length) setFailed(true);
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Hero carousel fetch error:", error);
+        setFailed(true);
       }
     };
     fetchHero();
-  }, []);
+    return () => controller.abort();
+  }, [retryKey]);
+
+  if (!items.length && failed) {
+    return (
+      <section className="hero-section">
+        <div className="hero-swiper relative overflow-hidden bg-surface flex items-center justify-center">
+          <div className="load-error" role="alert">
+            <p>Couldn&apos;t load trending titles.</p>
+            <button type="button" className="load-error-retry" onClick={() => setRetryKey((k) => k + 1)}>
+              Try again
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (!items.length) {
     return (
@@ -448,7 +473,7 @@ const HeroCarousel = () => {
           className="hero-swiper"
         >
           {items.map((item) => (
-            <SwiperSlide key={`${currentUser?.uid || "guest"}-${item.id}`}>
+            <SwiperSlide key={`${currentUser?.uid || "guest"}-${item.media_type}-${item.id}`}>
               <HeroSlideItem item={item} handleWatch={handleWatch} onPause={pauseAutoplay} onResume={resumeAutoplay} />
             </SwiperSlide>
           ))}

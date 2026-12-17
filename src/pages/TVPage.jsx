@@ -196,23 +196,33 @@ const TVPage = () => {
   useEffect(() => {
     if (!tvId || !tvShow) return;
 
+    // Switching seasons quickly: abort the previous season's request so a slow
+    // response can't overwrite the list for the season now selected.
+    const controller = new AbortController();
+
     const fetchSeasonDetails = async () => {
       setEpisodesLoading(true);
       try {
         const endpoint = `${API_BASE_URL}/tv/${tvId}/season/${selectedSeason}`;
-        const response = await fetch(endpoint, API_OPTIONS);
+        const response = await fetch(endpoint, { ...API_OPTIONS, signal: controller.signal });
         if (!response.ok) throw new Error("Season details fetch failed");
 
         const data = await response.json();
+        if (controller.signal.aborted) return;
         setEpisodesList(data.episodes || []);
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching season episodes:", error);
+        // Don't keep showing the previous season's episodes; the numbered
+        // fallback (episode_count) takes over.
+        setEpisodesList([]);
       } finally {
-        setEpisodesLoading(false);
+        if (!controller.signal.aborted) setEpisodesLoading(false);
       }
     };
 
     fetchSeasonDetails();
+    return () => controller.abort();
   }, [selectedSeason, tvId, tvShow]);
 
   // 3. Real-time TV-specific favorite tracking

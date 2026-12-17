@@ -339,6 +339,8 @@ const ENDPOINTS = {
 const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const { currentUser } = useAuth();
   
   const safeId = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -354,22 +356,31 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
   const accent = accentMap[accentColor] || accentMap.indigo;
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchItems = async () => {
       setLoading(true);
+      setFailed(false);
       try {
-        const response = await fetch(endpoint, API_OPTIONS);
+        const response = await fetch(endpoint, { ...API_OPTIONS, signal: controller.signal });
+        // TMDB error payloads (401, 429…) have no `results`; treat them as failures,
+        // not as an empty list.
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
+        if (controller.signal.aborted) return;
         setItems((data.results || []).slice(0, 25));
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error(`Error fetching ${title}:`, error);
+        setFailed(true);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
     fetchItems();
-  }, [endpoint, title]);
+    return () => controller.abort();
+  }, [endpoint, title, retryKey]);
 
-  if (!loading && items.length === 0) return null;
+  if (!loading && !failed && items.length === 0) return null;
 
   return (
     <section className="media-slider-section" ref={sectionRef}>
@@ -380,7 +391,14 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
         </div>
       </div>
 
-      {loading ? (
+      {failed && !loading ? (
+        <div className="load-error" role="alert">
+          <p>Couldn&apos;t load {title.toLowerCase()}.</p>
+          <button type="button" className="load-error-retry" onClick={() => setRetryKey((k) => k + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : loading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 py-3">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="animate-pulse">
