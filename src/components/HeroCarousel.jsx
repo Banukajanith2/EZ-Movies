@@ -4,7 +4,7 @@ import { titlePath } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
 import { useNavigate } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Autoplay } from "swiper/modules";
+import { Navigation, Pagination, Autoplay, EffectFade } from "swiper/modules";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 import TrailerButton from "./TrailerButton";
@@ -14,6 +14,7 @@ import { srcSet } from "../utils/tmdbImage";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
+import "swiper/css/effect-fade";
 
 // ── SELF-CONTAINED SLIDE ITEM COMPONENT ──────────────────────────────────────
 // `warm`: this slide is (or has been) next to the visible one. Cold slides skip their
@@ -44,7 +45,7 @@ const HeroSlideItem = ({ item, handleWatch, warm, priority }) => {
       <div className="hero-overlay-left" />
 
       {/* Content */}
-      <div className="hero-content animate-slide-up">
+      <div className="hero-content">
         {/* Badges */}
         <div className="hero-badges">
           {year && <span className="hero-badge-year">{year}</span>}
@@ -83,7 +84,12 @@ const HeroSlideItem = ({ item, handleWatch, warm, priority }) => {
             </button>
             {warm && (
               <div className="hero-links">
-                <TrailerButton id={item.id} mediaType={item.media_type} className="hero-link" />
+                <TrailerButton
+                  id={item.id}
+                  mediaType={item.media_type}
+                  className="hero-link"
+                  label={<><span className="hidden sm:inline">Watch</span>Trailer</>}
+                />
                 <ImdbButton id={item.id} mediaType={item.media_type} label="IMDb" className="hero-link" />
               </div>
             )}
@@ -193,8 +199,11 @@ const HeroCarousel = () => {
     <section className="hero-section" ref={viewRef}>
       <div className="relative">
         <Swiper
-          modules={[Navigation, Pagination, Autoplay]}
+          modules={[Navigation, Pagination, Autoplay, EffectFade]}
           slidesPerView={1}
+          // Crossfade instead of sliding: no hard edge between two backdrops mid-transition (owner's request)
+          effect="fade"
+          fadeEffect={{ crossFade: true }}
           loop={true}
           speed={900}
           autoplay={{
@@ -206,6 +215,8 @@ const HeroCarousel = () => {
             nextEl: ".hero-nav-next",
             prevEl: ".hero-nav-prev",
           }}
+          // Dots for phones, where the arrows are hidden (CSS shows them below 640px only)
+          pagination={{ clickable: true, dynamicBullets: true }}
           onSwiper={onSwiper}
           onRealIndexChange={(swiper) => warmAround(swiper.realIndex, items.length)}
           style={{

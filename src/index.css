@@ -500,6 +500,23 @@
   @apply relative w-full h-full overflow-hidden;
 }
 
+/* Hero text: each time a slide becomes active, its badges, title, overview and buttons fade up one after another,
+   starting once the backdrop crossfade is under way (owner's request). Inactive slides hide their text at once. */
+@keyframes heroTextUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.hero-swiper .hero-content > * { opacity: 0; }
+.hero-swiper .swiper-slide-active .hero-content > * { animation: heroTextUp 0.7s cubic-bezier(0.33, 0, 0.2, 1) both; }
+.hero-swiper .swiper-slide-active .hero-content > :nth-child(1) { animation-delay: 0.35s; }
+.hero-swiper .swiper-slide-active .hero-content > :nth-child(2) { animation-delay: 0.44s; }
+.hero-swiper .swiper-slide-active .hero-content > :nth-child(3) { animation-delay: 0.53s; }
+.hero-swiper .swiper-slide-active .hero-content > :nth-child(4) { animation-delay: 0.62s; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-swiper .hero-content > * { opacity: 1; }
+  .hero-swiper .swiper-slide-active .hero-content > * { animation: none; }
+}
+
 .hero-backdrop {
   @apply absolute inset-0 w-full h-full object-cover object-center;
 }
@@ -562,7 +579,7 @@
 }
 
 .hero-watch-btn {
-  @apply flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 sm:px-5 py-2 sm:py-2.5 rounded-2xl transition-all duration-200 cursor-pointer shadow-lg shadow-indigo-500/25;
+  @apply flex items-center gap-2 whitespace-nowrap shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 sm:px-5 py-2 sm:py-2.5 rounded-2xl transition-all duration-200 cursor-pointer shadow-lg shadow-indigo-500/25;
 }
 
 .hero-nav-prev, .hero-nav-next {
@@ -571,6 +588,26 @@
 }
 .hero-nav-prev { @apply left-2 sm:left-4; }
 .hero-nav-next { @apply right-2 sm:right-4; }
+
+/* ── Hero on phones (< 640px): no side arrows (they covered the badges; swipe + dots instead), a darker
+   bottom so the text reads on any backdrop, buttons that never wrap ── */
+.hero-swiper .swiper-pagination { @apply sm:hidden; bottom: 14px !important; }
+.hero-swiper .swiper-pagination-bullet { opacity: 1; background: color-mix(in srgb, var(--brand-text) 35%, transparent); }
+.hero-swiper .swiper-pagination-bullet-active { background: #6366f1; }
+@media (max-width: 639px) {
+  .hero-nav-prev, .hero-nav-next { display: none; }
+  .hero-swiper { height: 560px; }
+  .hero-content { @apply pb-10; }
+  .hero-overlay-bottom {
+    background: linear-gradient(to top, var(--brand-bg) 0%, color-mix(in srgb, var(--brand-bg) 85%, transparent) 38%,
+      color-mix(in srgb, var(--brand-bg) 25%, transparent) 65%, transparent 85%);
+  }
+  .hero-overlay-left { display: none; }
+  .hero-actions > div { @apply gap-2; }
+  .ui-pill-btn.hero-link { @apply px-2.5; }
+  .ui-pill-btn.hero-link:last-child { @apply pr-0; }
+  .hero-watch-btn { @apply px-3.5; }
+}
 
 /* ==========================================================================
    MEDIA GRID SLIDERS
@@ -1033,7 +1070,7 @@
 .wp-server-grid.is-playing .wp-server.is-active .wp-server-dot {
   @apply w-2 h-2;
   background: #22c55e;
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85), 0 0 10px 2px rgb(34 197 94 / 0.8);
+  box-shadow: 0 0 8px 1px rgb(34 197 94 / 0.7);
   animation: wpBlink 1.8s ease-in-out infinite;
 }
 .wp-server-label { @apply truncate; }
@@ -1298,7 +1335,7 @@
    (dark shadow in dark mode, light glow in light mode, where the hero fades to white), split by a "|" line. */
 .hero-links { @apply flex items-center; }
 .ui-pill-btn.hero-link {
-  @apply relative border-0 bg-transparent px-4 font-semibold text-brand-text;
+  @apply relative border-0 bg-transparent px-4 font-semibold text-brand-text whitespace-nowrap;
   backdrop-filter: none;
   --hero-link-shadow: rgb(255 255 255 / 0.9);
   text-shadow: 0 1px 8px var(--hero-link-shadow);

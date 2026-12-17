@@ -302,8 +302,10 @@ const Navbar = () => {
 
           {/* Mobile hamburger */}
           <button
-            className="sm:hidden text-white ml-2 cursor-pointer"
+            className="sm:hidden text-brand-text ml-2 cursor-pointer"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6">
               {mobileMenuOpen ? (
