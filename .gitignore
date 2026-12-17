@@ -29,4 +29,4 @@ dist-ssr
 CLAUDE.md
 
 # Local test screenshots and scripts
-test-screenshots/
+tests/

@@ -1,17 +1,72 @@
 rules_version = '2';
 
+// EZ Movies Firestore rules (S3, 2026-12-18).
+// Each user can only touch users/{theirUid} and the two subcollections the app uses.
+// Writes are checked against the shape the app writes (src/firebase/useFirestore.js),
+// with generous size caps (owner's choice). Updates only check the fields they change,
+// so data saved by older versions of the app can never block a new write.
+// NOTE: there is no catch-all any more. A new subcollection needs its own match block.
+// Deploy: paste this file into Firebase console > Firestore > Rules > Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Matches the user's main profile document
-    match /users/{userId} {
-      // 1. Only allows reading/writing if the logged-in user's UID matches the document ID
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
 
-      // 2. Covers every subcollection nested under this user (playlists, continueWatching,
-      //    and anything added later) instead of allowlisting each one by name.
-      match /{document=**} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+    // Keys this write adds or changes (on create: every key)
+    function changedKeys() {
+      return resource == null
+        ? request.resource.data.keys()
+        : request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // users/{uid}: { favoriteMovies: number[], favoriteTvShows: number[] }
+    match /users/{userId} {
+      function validIdList(key) {
+        return !(key in changedKeys())
+          || (request.resource.data[key] is list && request.resource.data[key].size() <= 2000);
+      }
+
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && changedKeys().hasOnly(['favoriteMovies', 'favoriteTvShows'])
+        && validIdList('favoriteMovies')
+        && validIdList('favoriteTvShows');
+
+      // playlists/{id}: { name, createdAt, items: [{ id, type, title, poster_path, year, rating, language }] }
+      match /playlists/{playlistId} {
+        function validName(name) {
+          return name is string && name.size() >= 1 && name.size() <= 80;
+        }
+        function validItems(items) {
+          return items is list && items.size() <= 500;
+        }
+
+        allow read, delete: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasOnly(['name', 'createdAt', 'items'])
+          && validName(request.resource.data.name)
+          && request.resource.data.createdAt == request.time
+          && validItems(request.resource.data.items);
+        allow update: if isOwner(userId)
+          && changedKeys().hasOnly(['name', 'items'])
+          && (!('name' in changedKeys()) || validName(request.resource.data.name))
+          && (!('items' in changedKeys()) || validItems(request.resource.data.items));
+      }
+
+      // continueWatching/{type-id}: the playlist item shape + updatedAt (+ season/episode for TV)
+      match /continueWatching/{entryId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && changedKeys().hasOnly(['id', 'type', 'title', 'poster_path', 'year', 'rating',
+                                    'language', 'season', 'episode', 'updatedAt'])
+          && request.resource.data.type in ['movie', 'tv']
+          && request.resource.data.id is int
+          && entryId == request.resource.data.type + '-' + string(request.resource.data.id)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 300
+          && request.resource.data.updatedAt == request.time;
       }
     }
 

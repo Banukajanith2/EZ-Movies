@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { titlePath } from "../utils/slug";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -26,21 +27,9 @@ const SliderCard = ({ item }) => {
   const episodeInfo = item.episode_count ? `${item.episode_count} eps` : null;
 
 
-  const createSlug = (title, id) => {
-    const slug = (title || "unknown")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    return `${slug}-${id}`;
-  };
 
   const handleClick = () => {
-    const slug = createSlug(title, item.id);
-    if (isMovie) {
-      navigate(`/movie/${slug}`);
-    } else {
-      navigate(`/tv/${slug}`);
-    }
+    navigate(titlePath(isMovie ? "movie" : "tv", title, item.id));
   };
 
 

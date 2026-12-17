@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { personPath } from "../utils/slug";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import { API_BASE_URL } from "../constants/tmdbapicall";
@@ -43,11 +44,6 @@ const CastCrewSkeleton = () => (
  * `creators` lets TV pages pass along `created_by` names already present on the show's own payload
  * instead of parsing crew job titles, which TMDB doesn't tag consistently for TV.
  */
-const createSlug = (name, id) =>
-  `${(name || "unknown")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")}-${id}`;
 
 const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
   const navigate = useNavigate();
@@ -116,7 +112,7 @@ const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
               <SwiperSlide key={person.id} className="!w-24 shrink-0">
                 <button
                   className="cast-link"
-                  onClick={() => navigate(`/person/${createSlug(person.name, person.id)}`)}
+                  onClick={() => navigate(personPath(person.name, person.id))}
                   title={`See more from ${person.name}`}
                 >
                   <span className="cast-avatar">

@@ -1,4 +1,5 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { titlePath, idFromSlug } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
 import { useEffect, useState } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
@@ -11,11 +12,6 @@ import ShareButton from "../components/ShareButton";
 import Footer from "../components/Footer";
 import BackToTop from "../components/BackToTop";
 
-const createSlug = (title, id) =>
-  `${(title || "unknown")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")}-${id}`;
 
 const formatDate = (iso) => {
   if (!iso) return null;
@@ -46,7 +42,7 @@ const PersonPage = () => {
   usePageReady(!loading);
   const [bioExpanded, setBioExpanded] = useState(false);
 
-  const personId = slug?.split("-").pop();
+  const personId = idFromSlug(slug);
 
   usePageMeta({
     title: person?.name,
@@ -232,7 +228,7 @@ const PersonPage = () => {
                   <button
                     key={`${credit.media_type}-${credit.id}`}
                     onClick={() =>
-                      navigate(`/${isMovie ? "movie" : "tv"}/${createSlug(title, credit.id)}`)
+                      navigate(titlePath(isMovie ? "movie" : "tv", title, credit.id))
                     }
                     className="season-card"
                   >

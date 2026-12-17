@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { titlePath } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
@@ -180,22 +181,9 @@ const HeroCarousel = () => {
   const pauseAutoplay = () => swiperRef.current?.autoplay.stop();
   const resumeAutoplay = () => swiperRef.current?.autoplay.start();
 
-  const createSlug = (title, id) => {
-    const slug = (title || "unknown")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    return `${slug}-${id}`;
-  };
 
   const handleWatch = (item) => {
-    const title = item.title || item.name;
-    const slug = createSlug(title, item.id);
-    if (item.media_type === "movie") {
-      navigate(`/movie/${slug}`);
-    } else {
-      navigate(`/tv/${slug}`);
-    }
+    navigate(titlePath(item.media_type, item.title || item.name, item.id));
   };
 
   useEffect(() => {

@@ -1,4 +1,6 @@
 import { useParams, useNavigate, useSearchParams, Navigate } from "react-router-dom";
+import { idFromSlug } from "../utils/slug";
+import { SERVERS } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
@@ -28,58 +30,6 @@ import { usePageMeta } from "../hooks/usePageMeta";
 import { srcSet } from "../utils/tmdbImage";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 
-// ── TV Streaming Servers ──
-// season & episode are passed through to each URL that supports them.
-const TV_SERVERS = [
-  {
-    label: "VidSrc",
-    url: (id, s, e) => `https://vidsrc.mov/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "EmbosTop",
-    url: (id, s, e) => `https://embos.top/tv/?mid=${id}&s=${s}&e=${e}`,
-  },
-  {
-    label: "VidSrc 2",
-    url: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidKing",
-    url: (id, s, e) => `https://www.vidking.net/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "2Embed",
-    url: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
-  },
-  {
-    label: "MultiEmbed",
-    url: (id, s, e) => `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`,
-  },
-  {
-    label: "VidPlus",
-    url: (id, s, e) => `https://player.vidplus.to/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "Vid Easy",
-    url: (id, s, e) => `https://player.videasy.net/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidLink",
-    url: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidFast",
-    url: (id, s, e) => `https://vidfast.pro/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidCore",
-    url: (id, s, e) => `https://vidcore.org/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidSrc PM",
-    url: (id, s, e) => `https://vidsrc.pm/embed/tv/${id}/${s}/${e}`,
-  },
-];
 
 const TVPage = () => {
   const { slug } = useParams();
@@ -132,7 +82,7 @@ const TVPage = () => {
 
   // Firestore Syncing & UI States
 
-  const tvId = slug?.split("-").pop();
+  const tvId = idFromSlug(slug);
 
   usePageMeta({
     title: tvShow?.name,
@@ -367,7 +317,7 @@ const TVPage = () => {
   actionsRef.current = {
     play: () => !showPlayer && handlePlayClick(),
     fullscreen: toggleFullscreen,
-    nextSource: () => handleServerChange((activeServer + 1) % TV_SERVERS.length),
+    nextSource: () => handleServerChange((activeServer + 1) % SERVERS.length),
     reload: () => showPlayer && setReloadKey((k) => k + 1),
     nextEpisode: () =>
       selectedEpisode < seasonEpisodeCount && handleEpisodeSelect(selectedEpisode + 1),
@@ -412,8 +362,8 @@ const TVPage = () => {
                 <iframe
                   key={`${activeServer}-${selectedSeason}-${selectedEpisode}-${reloadKey}`}
                   className="wp-frame"
-                  src={TV_SERVERS[activeServer].url(tvShow.id, selectedSeason, selectedEpisode)}
-                  title={`${tvShow.name} S${selectedSeason}E${selectedEpisode} — ${TV_SERVERS[activeServer].label}`}
+                  src={SERVERS[activeServer].tv(tvShow.id, selectedSeason, selectedEpisode)}
+                  title={`${tvShow.name} S${selectedSeason}E${selectedEpisode} — ${SERVERS[activeServer].label}`}
                   referrerPolicy="origin"
                   allowFullScreen
                 />
@@ -463,7 +413,7 @@ const TVPage = () => {
                         <p className="wp-preview-episode">{activeEpisode.name}</p>
                       )}
                     </div>
-                    <span className="wp-preview-hint">{TV_SERVERS.length} sources</span>
+                    <span className="wp-preview-hint">{SERVERS.length} sources</span>
                   </div>
                 </div>
               )}
@@ -539,11 +489,11 @@ const TVPage = () => {
             <div className="wp-card">
               <div className="wp-card-head">
                 <span className="wp-card-title">Sources</span>
-                <span className="wp-card-count">{TV_SERVERS.length}</span>
+                <span className="wp-card-count">{SERVERS.length}</span>
               </div>
               <div className="wp-card-body">
                 <div className="wp-server-grid">
-                  {TV_SERVERS.map((server, index) => (
+                  {SERVERS.map((server, index) => (
                     <button
                       key={server.label}
                       onClick={() => handleServerChange(index)}

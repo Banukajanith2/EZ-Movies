@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
+import { titlePath } from "../utils/slug";
 import { useNavigate } from "react-router-dom";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import { srcSet } from "../utils/tmdbImage";
 
-const createSlug = (title, id) =>
-  `${(title || "unknown")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")}-${id}`;
 
 /**
  * Franchise navigation for films that belong to a TMDB collection.
@@ -80,7 +76,7 @@ const CollectionRow = ({ collection, currentMovieId }) => {
               return (
                 <button
                   key={part.id}
-                  onClick={() => navigate(`/movie/${createSlug(part.title, part.id)}`)}
+                  onClick={() => navigate(titlePath("movie", part.title, part.id))}
                   className={`season-card ${isCurrent ? "is-active" : ""}`}
                   aria-current={isCurrent ? "true" : undefined}
                 >

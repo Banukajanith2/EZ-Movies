@@ -1,4 +1,6 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { idFromSlug } from "../utils/slug";
+import { SERVERS } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
@@ -28,71 +30,6 @@ import { usePageMeta } from "../hooks/usePageMeta";
 import { srcSet } from "../utils/tmdbImage";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 
-// ── Streaming Servers ──
-// Each server is a free embed provider. Add/remove as needed.
-// They're tried in order — if one is down, the user picks another.
-const SERVERS = [
-  {
-    name: "VidSrc",
-    label: "VidSrc",
-    url: (id) => `https://vidsrc.mov/embed/movie/${id}`,
-  },
-  {
-    name: "EmbosTop",
-    label: "EmbosTop",
-    url: (id) => `https://embos.top/movie/?mid=${id}`,
-  },
-  {
-    name: "VidSrc 2",
-    label: "VidSrc 2",
-    url: (id) => `https://vidsrc.to/embed/movie/${id}`,
-  },
-  {
-    name: "VidKing",
-    label: "VidKing",
-    url: (id) => `https://www.vidking.net/embed/movie/${id}`,
-  },
-  {
-    name: "2Embed",
-    label: "2Embed",
-    url: (id) => `https://www.2embed.cc/embed/${id}`,
-  },
-  {
-    name: "MultiEmbed",
-    label: "MultiEmbed",
-    url: (id) => `https://multiembed.mov/?video_id=${id}&tmdb=1`,
-  },
-  {
-    name: "VidPlus",
-    label: "VidPlus",
-    url: (id) => `https://player.vidplus.to/embed/movie/${id}`,
-  },
-  {
-    name: "Vid Easy",
-    label: "Vid Easy",
-    url: (id) => `https://player.videasy.net/movie/${id}`,
-  },
-  {
-    name: "VidLink",
-    label: "VidLink",
-    url: (id) => `https://vidlink.pro/movie/${id}`,
-  },
-  {
-    name: "VidFast",
-    label: "VidFast",
-    url: (id) => `https://vidfast.pro/movie/${id}`,
-  },
-  {
-    name: "VidCore",
-    label: "VidCore",
-    url: (id) => `https://vidcore.org/embed/movie/${id}`,
-  },
-  {
-    name: "VidSrc.pm",
-    label: "VidSrc PM",
-    url: (id) => `https://vidsrc.pm/embed/movie/${id}`,
-  },
-];
 
 /** 143 → "2h 23m" */
 const formatRuntime = (minutes) => {
@@ -147,7 +84,7 @@ const MoviePage = () => {
 
   // Firestore Syncing & UI States
 
-  const movieId = slug?.split("-").pop();
+  const movieId = idFromSlug(slug);
 
   usePageMeta({
     title: movie?.title,
@@ -339,7 +276,7 @@ const MoviePage = () => {
                 <iframe
                   key={`${activeServer}-${reloadKey}`} // remounts iframe on server change / reload
                   className="wp-frame"
-                  src={SERVERS[activeServer].url(movie.id)}
+                  src={SERVERS[activeServer].movie(movie.id)}
                   title={`${movie.title} — ${SERVERS[activeServer].label}`}
                   referrerPolicy="origin"
                   allowFullScreen
@@ -460,7 +397,7 @@ const MoviePage = () => {
                 <div className="wp-server-grid">
                   {SERVERS.map((server, index) => (
                     <button
-                      key={server.name}
+                      key={server.label}
                       onClick={() => handleServerChange(index)}
                       className={`wp-server ${activeServer === index ? "is-active" : ""}`}
                       aria-pressed={activeServer === index}
