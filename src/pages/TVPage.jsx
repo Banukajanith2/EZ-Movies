@@ -599,7 +599,7 @@ const TVPage = () => {
 
                 {railTab === "sources" && (
                   <>
-                    <div className="wp-server-grid">
+                    <div className={`wp-server-grid ${showPlayer ? "is-playing" : ""}`}>
                       {SERVERS.map((server, index) => (
                         <button
                           key={server.label}
@@ -607,8 +607,9 @@ const TVPage = () => {
                           className={`wp-server ${activeServer === index ? "is-active" : ""}`}
                           aria-pressed={activeServer === index}
                         >
-                          <span className="wp-server-dot" />
+                          <span className="wp-server-num" aria-hidden="true">{index + 1}</span>
                           <span className="wp-server-label">{server.label}</span>
+                          <span className="wp-server-dot" />
                         </button>
                       ))}
                     </div>

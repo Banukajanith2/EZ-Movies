@@ -407,7 +407,7 @@ const MoviePage = () => {
               <div className="wp-card-body wp-rail-panel" role="tabpanel" id="rail-tab-panel" aria-labelledby={`rail-tab-${railTab}`}>
                 {railTab === "sources" && (
                   <>
-                    <div className="wp-server-grid">
+                    <div className={`wp-server-grid ${showPlayer ? "is-playing" : ""}`}>
                       {SERVERS.map((server, index) => (
                         <button
                           key={server.label}
@@ -415,8 +415,9 @@ const MoviePage = () => {
                           className={`wp-server ${activeServer === index ? "is-active" : ""}`}
                           aria-pressed={activeServer === index}
                         >
-                          <span className="wp-server-dot" />
+                          <span className="wp-server-num" aria-hidden="true">{index + 1}</span>
                           <span className="wp-server-label">{server.label}</span>
+                          <span className="wp-server-dot" />
                         </button>
                       ))}
                     </div>

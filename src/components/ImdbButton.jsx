@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 
-const ImdbButton = ({ id, mediaType = "movie" }) => {
+const ImdbButton = ({ id, mediaType = "movie", label = "Ratings", className = "" }) => {
   const [imdbId, setImdbId] = useState("");
 
   useEffect(() => {
@@ -41,13 +41,13 @@ const ImdbButton = ({ id, mediaType = "movie" }) => {
       href={`https://www.imdb.com/title/${imdbId}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="ui-pill-btn"
+      className={`ui-pill-btn ${className}`}
     >
       {/* Pure CSS IMDb Yellow Badge */}
       <span className="bg-[#f5c518] text-black font-black text-[11px] px-1.5 py-0.5 rounded-md tracking-tighter select-none">
         IMDb
       </span>
-      <span>Ratings</span>
+      <span>{label}</span>
     </a>
   );
 };

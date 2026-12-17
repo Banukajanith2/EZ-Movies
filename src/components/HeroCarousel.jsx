@@ -2,8 +2,6 @@ import { useState, useEffect } from "react";
 import { useAutoplayInView } from "../hooks/useAutoplayInView";
 import { titlePath } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
-import { useMediaActions } from "../hooks/useMediaActions";
-import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { useNavigate } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
@@ -17,37 +15,14 @@ import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
 
-// Firebase Context & Firestore Modules
-import { useAuth } from "../context/AuthContext";
-
 // ── SELF-CONTAINED SLIDE ITEM COMPONENT ──────────────────────────────────────
 // `warm`: this slide is (or has been) next to the visible one. Cold slides skip their
 // backdrop, logo, trailer and IMDb requests until the carousel gets near them (P6).
-const HeroSlideItem = ({ item, handleWatch, onPause, onResume, warm, priority }) => {
-  const isMovie = item.media_type === "movie";
+const HeroSlideItem = ({ item, handleWatch, warm, priority }) => {
   const title = item.title || item.name;
   const year = (item.release_date || item.first_air_date || "").split("-")[0];
   const overview = item.overview || "";
   const truncatedOverview = overview.length > 200 ? overview.slice(0, 200) + "…" : overview;
-
-
-
-  // ── PLAYLIST HANDLERS ─────────────────────────────────────────────────────
-
-  const currentItemPayload = {
-    id: Number(item.id),
-    type: isMovie ? "movie" : "tv",
-    title: title,
-    poster_path: item.poster_path,
-    year: year,
-    rating: Number(item.vote_average) || 0,   // ← fix: item.vote_average not rating
-    language: item.original_language === "en" ? "EN" : item.original_language?.toUpperCase() || null,
-  };
-  const actions = useMediaActions(currentItemPayload, { onOpen: onPause, onClose: onResume });
-
-
-
-
 
   return (
     <div className="hero-slide">
@@ -106,55 +81,15 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume, warm, priority })
               </svg>
               Watch Now
             </button>
-            {warm && <TrailerButton id={item.id} mediaType={item.media_type} />}
-            {warm && <ImdbButton id={item.id} mediaType={item.media_type} />}
-          </div>
-
-          {/* Row 2: Secondary Utilities */}
-          <div className="flex items-center gap-3 w-full">
-
-            {/* Playlist Button + Dropdown anchor */}
-            <div className="relative">
-              <button
-                onClick={actions.toggleMenu}
-                className="media-chip-btn media-chip-btn-lg"
-                title="Add to Playlist"
-                aria-label="Add to Playlist"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-              </button>
-
-              {/* Playlist Dropdown */}
-              <PlaylistMenu actions={actions} className="left-0 bottom-12 w-52" />
-            </div>
-
-            {/* Heart Favorite Toggle Button */}
-            <button
-              onClick={actions.toggleFavorite}
-              className={`media-chip-btn media-chip-btn-lg ${actions.isFavorite ? "is-fav" : ""}`}
-              title={actions.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-              aria-label="Favorite Toggle Button"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill={actions.isFavorite ? "currentColor" : "none"}
-                stroke="currentColor"
-                strokeWidth={2}
-                className="w-5 h-5"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
-              </svg>
-            </button>
-
+            {warm && (
+              <div className="hero-links">
+                <TrailerButton id={item.id} mediaType={item.media_type} className="hero-link" />
+                <ImdbButton id={item.id} mediaType={item.media_type} label="IMDb" className="hero-link" />
+              </div>
+            )}
           </div>
         </div>
       </div>
-
-      {/* Create Playlist Modal — portaled to body to escape Swiper stacking context */}
-      <CreatePlaylistModal actions={actions} itemLabel="item" placeholder="e.g., Marathon List" />
     </div>
   );
 };
@@ -168,9 +103,8 @@ const HeroCarousel = () => {
   // Home's main content: the intro splash waits for the hero (P1)
   usePageReady(items.length > 0 || failed);
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
-  // Autoplay only while the hero is on screen, and held while a playlist menu is open (P7)
-  const { viewRef, onSwiper, setHold } = useAutoplayInView();
+  // Autoplay only while the hero is on screen (P7)
+  const { viewRef, onSwiper } = useAutoplayInView();
 
   // Slides allowed to load their heavy parts: the visible one and its neighbours,
   // and every slide that has been near before (so nothing refetches) (P6)
@@ -181,8 +115,6 @@ const HeroCarousel = () => {
     setWarm((prev) => (near.every((i) => prev.has(i)) ? prev : new Set([...prev, ...near])));
   };
 
-  const pauseAutoplay = () => setHold(true);
-  const resumeAutoplay = () => setHold(false);
 
 
   const handleWatch = (item) => {
@@ -284,12 +216,10 @@ const HeroCarousel = () => {
           className="hero-swiper"
         >
           {items.map((item, index) => (
-            <SwiperSlide key={`${currentUser?.uid || "guest"}-${item.media_type}-${item.id}`}>
+            <SwiperSlide key={`${item.media_type}-${item.id}`}>
               <HeroSlideItem
                 item={item}
                 handleWatch={handleWatch}
-                onPause={pauseAutoplay}
-                onResume={resumeAutoplay}
                 warm={warm.has(index)}
                 priority={index === 0}
               />

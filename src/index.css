@@ -816,6 +816,9 @@
   .wp-rail > .wp-card { @apply flex-1 min-h-0 flex flex-col; }
   .wp-rail-panel { @apply flex-1 min-h-0 flex flex-col overflow-y-auto; scrollbar-width: thin; }
   .wp-rail-panel .wp-eplist { @apply flex-1 min-h-0; max-height: none; }
+  /* Sources tab: the buttons grow with the panel from 46 to 52px tall (max-height = 6 rows × 52 + 5 gaps of 8px);
+     owner: ~75px and then 60px rows looked too big. */
+  .wp-rail-panel .wp-server-grid { flex: 1 1 auto; max-height: 352px; grid-auto-rows: minmax(46px, 1fr); }
 }
 
 @media (min-width: 1280px) {
@@ -991,10 +994,10 @@
 .provider-region-link { @apply font-semibold underline underline-offset-2; color: var(--wp-accent); }
 
 /* ── Source (server) chips ── */
-.wp-server-grid { @apply grid grid-cols-2 gap-2; }
+.wp-server-grid { @apply grid grid-cols-2 gap-2; grid-auto-rows: minmax(46px, auto); }
 
 .wp-server {
-  @apply flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[12px] font-semibold text-brand-text border border-brand-text/10 cursor-pointer select-none;
+  @apply flex items-center gap-2.5 rounded-xl pl-3 pr-4 py-2.5 text-left text-[13px] font-semibold text-brand-text border border-brand-text/10 cursor-pointer select-none;
   background: color-mix(in srgb, var(--brand-bg) 60%, transparent);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease,
     border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
@@ -1013,12 +1016,26 @@
   box-shadow: 0 10px 24px -10px var(--wp-ring);
 }
 
+/* Server number (1–12): a small square chip before the name */
+.wp-server-num {
+  @apply inline-flex items-center justify-center w-6 h-6 rounded-md text-[11px] font-bold shrink-0 tabular-nums;
+  color: var(--wp-accent);
+  background: var(--wp-soft);
+}
+.wp-server.is-active .wp-server-num { color: #fff; background: rgb(255 255 255 / 0.2); }
 .wp-server-dot {
-  @apply w-1.5 h-1.5 rounded-full shrink-0;
+  @apply w-1.5 h-1.5 rounded-full shrink-0 ml-auto;
   background: currentColor;
   opacity: 0.4;
 }
-.wp-server.is-active .wp-server-dot { opacity: 1; animation: wpBlink 1.8s ease-in-out infinite; }
+.wp-server.is-active .wp-server-dot { opacity: 1; }
+/* Once the player is started, the chosen server's dot turns green and blinks: "this one is playing" */
+.wp-server-grid.is-playing .wp-server.is-active .wp-server-dot {
+  @apply w-2 h-2;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.85), 0 0 10px 2px rgb(34 197 94 / 0.8);
+  animation: wpBlink 1.8s ease-in-out infinite;
+}
 .wp-server-label { @apply truncate; }
 
 .wp-hint { @apply px-1 pt-3 text-[11px] leading-relaxed text-muted; }
@@ -1122,7 +1139,7 @@
 .td-meta > * + *::before { content: "·"; @apply mx-2.5 opacity-60; }
 .td-meta-item { @apply text-brand-text/80; }
 .td-score { @apply inline-flex items-center gap-1 font-bold; }
-.td-score svg { @apply w-4 h-4; }
+.td-score svg { @apply w-4 h-4 shrink-0; transform: translateY(-0.5px); } /* optical centre on the digits */
 .td-score.is-good { color: #16a34a; }
 .td-score.is-mixed { color: #d97706; }
 .td-score.is-poor { color: #dc2626; }
@@ -1131,7 +1148,16 @@
 .dark .td-score.is-poor { color: #f87171; }
 .td-votes { @apply font-medium text-muted text-xs; }
 
-.td-actions { @apply flex flex-wrap items-center gap-2.5 mt-4 relative; }
+.td-actions { @apply flex flex-wrap items-center gap-2.5 relative; }
+/* Play row: folds away when the player starts while the overview grows from 3 to 5 lines (same 0.35s) */
+.td-play-row {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 1rem;
+  transition: grid-template-rows 0.35s ease, margin-top 0.35s ease, opacity 0.2s ease;
+}
+.td-play-row > .td-actions { min-height: 0; }
+.td-play-row.is-gone { grid-template-rows: 0fr; margin-top: 0; opacity: 0; overflow: hidden; }
 .td-play {
   @apply inline-flex items-center gap-2 h-10 pl-4 pr-5 rounded-2xl text-sm font-bold text-white cursor-pointer;
   background: var(--wp-accent);
@@ -1140,11 +1166,22 @@
 }
 .td-play:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .td-play svg { @apply w-4 h-4; }
-.td-actions-sep { @apply hidden w-px h-6 bg-brand-text/10 mx-0.5; }
-@container td-info (min-width: 500px) { .td-actions-sep { display: block; } }
+/* Header: title block on the left; on the right a column with Trailer + IMDb and, under them, ♥ + share
+   (owner's layout). Narrow cards (< 500px) stack the side column under the meta line. */
+.td-top { @apply flex flex-col gap-4; }
+.td-head { @apply min-w-0 flex-1; }
+.td-side { @apply flex flex-wrap items-center gap-2.5; }
+.td-icons, .td-links { @apply flex items-center gap-2.5; }
+@container td-info (min-width: 500px) {
+  .td-top { @apply flex-row items-start gap-6; }
+  .td-side { @apply flex-col flex-nowrap items-center gap-3 shrink-0 mr-2; }
+}
 
 .td-overview-wrap { @apply mt-4; }
-.td-overview { @apply text-sm sm:text-[15px] leading-relaxed text-muted; max-width: 72ch; }
+.td-overview { @apply text-sm sm:text-[15px] leading-relaxed text-muted; }
+.td-overview.line-clamp-3, .td-overview.line-clamp-5 { transition: max-height 0.35s ease; }
+.td-overview.line-clamp-3 { max-height: 3lh; }
+.td-overview.line-clamp-5 { max-height: 5lh; }
 .td-more { @apply mt-1 text-xs font-semibold cursor-pointer; color: var(--wp-accent); }
 .td-more:hover { text-decoration: underline; }
 
@@ -1242,6 +1279,38 @@
 .ui-pill-btn:hover { @apply bg-brand-text/10; transform: translateY(-2px); }
 .ui-pill-btn svg { @apply w-4 h-4; }
 
+/* Trailer / IMDb on the title details card: plain text buttons, no border or background, split by a thin
+   "|" line (owner's request). The line is drawn by the second button, so it vanishes if there's no trailer. */
+.td-links { @apply gap-0; }
+.ui-pill-btn.td-link {
+  @apply relative border-0 bg-transparent px-3 font-semibold text-muted;
+  backdrop-filter: none;
+}
+.ui-pill-btn.td-link:hover { @apply bg-transparent text-brand-text; transform: none; }
+.ui-pill-btn.td-link:first-child { @apply pl-0; }
+.ui-pill-btn.td-link:last-child { @apply pr-0; }
+.ui-pill-btn.td-link + .ui-pill-btn.td-link::before {
+  content: "";
+  @apply absolute left-0 top-1/2 -translate-y-1/2 w-px h-4 bg-brand-text/20;
+}
+
+/* Home hero Trailer / IMDb: same plain style as on the details card, theme text colour with a soft drop shadow
+   (dark shadow in dark mode, light glow in light mode, where the hero fades to white), split by a "|" line. */
+.hero-links { @apply flex items-center; }
+.ui-pill-btn.hero-link {
+  @apply relative border-0 bg-transparent px-4 font-semibold text-brand-text;
+  backdrop-filter: none;
+  --hero-link-shadow: rgb(255 255 255 / 0.9);
+  text-shadow: 0 1px 8px var(--hero-link-shadow);
+}
+.dark .ui-pill-btn.hero-link { --hero-link-shadow: rgb(0 0 0 / 0.6); }
+.ui-pill-btn.hero-link > svg, .ui-pill-btn.hero-link > span:first-child { filter: drop-shadow(0 1px 6px var(--hero-link-shadow)); }
+.ui-pill-btn.hero-link:hover { @apply bg-transparent; transform: none; opacity: 0.85; }
+.ui-pill-btn.hero-link + .ui-pill-btn.hero-link::before {
+  content: "";
+  @apply absolute left-0 top-1/2 -translate-y-1/2 w-px h-5 bg-brand-text/30;
+}
+
 /* ── Playlist dropdown (theme aware) ──
    Deliberately sets no position: callers supply their own anchoring utilities
    (these rules are unlayered and would otherwise beat Tailwind's). */
@@ -1317,6 +1386,7 @@
   .wp-play-ring,
   .wp-live-dot,
   .wp-server.is-active .wp-server-dot { animation: none !important; }
+  .td-play-row, .td-overview { transition: none !important; }
   .wp-preview:hover .wp-preview-img,
 }
 
