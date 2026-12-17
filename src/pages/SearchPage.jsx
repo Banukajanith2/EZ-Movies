@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { usePageReady } from "../hooks/usePageReady";
 import { useSearchParams } from "react-router-dom";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import Navbar from "../components/Navbar";
@@ -103,6 +104,9 @@ const SearchPage = () => {
   const [totalResults,  setTotalResults]  = useState(0);
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState("");
+  // The intro splash waits for the first results (P1). `loading` starts false, so also
+  // wait while a search in the URL has neither results nor an error yet.
+  usePageReady(!loading && (!searchParams.get("q") || results.length > 0 || error !== ""));
 
   /* When the URL changes (navbar search, Back/Forward), sync the form to it */
   useEffect(() => {

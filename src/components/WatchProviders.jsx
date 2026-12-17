@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 
 /** TMDB groups providers by ISO country code; these are the buckets we surface. */
 const GROUPS = [
@@ -33,9 +34,7 @@ const WatchProviders = ({ id, mediaType = "movie", region }) => {
 
     const fetchProviders = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/${type}/${id}/watch/providers`, API_OPTIONS);
-        if (!response.ok) throw new Error("Failed to fetch watch providers");
-        const json = await response.json();
+        const json = await tmdbJson(`${API_BASE_URL}/${type}/${id}/watch/providers`); // prefetched on watch pages (P3)
         // No listing for the visitor's country: fall back to the US, and label it as US (B18)
         const region = json.results?.[country] ? country : json.results?.US ? "US" : null;
         setShownRegion(region);

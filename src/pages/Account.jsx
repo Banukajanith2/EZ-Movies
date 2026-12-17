@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { usePageReady } from "../hooks/usePageReady";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "../components/Navbar";
@@ -33,6 +34,8 @@ const Account = () => {
   const [favoriteTvShows, setFavoriteTvShows] = useState([]);
   const [playlists, setPlaylists] = useState([]); 
   const [loadingMedia, setLoadingMedia] = useState(true);
+  // The intro splash waits for this (P1)
+  usePageReady(!loadingMedia);
 
   // --- Playlist Detail Panel Selection State ---
   // Stored by id and looked up in `playlists`, so edits made inside the open

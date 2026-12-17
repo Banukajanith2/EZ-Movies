@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 
 const TrailerButton = ({ id, mediaType = "movie" }) => {
   const [trailerKey, setTrailerKey] = useState("");
@@ -19,10 +20,7 @@ const TrailerButton = ({ id, mediaType = "movie" }) => {
     const fetchTrailer = async () => {
       try {
         const endpoint = `${API_BASE_URL}/${formattedMediaType}/${id}/videos`;
-        const response = await fetch(endpoint, API_OPTIONS);
-        if (!response.ok) throw new Error("Failed to fetch videos");
-
-        const data = await response.json();
+        const data = await tmdbJson(endpoint); // prefetched on watch pages (P3)
         
         if (data.results && data.results.length > 0) {
           // 3. Robust fallback chain tailored for TV Show tagging conventions

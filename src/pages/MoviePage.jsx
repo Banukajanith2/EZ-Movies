@@ -1,8 +1,10 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
 import { useEffect, useRef, useState } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { APPEND_QUERY, seedAppended } from "../utils/tmdbFetch";
 import { useAuth } from "../context/AuthContext";
 
 import { recordContinueWatching } from "../firebase/useFirestore";
@@ -119,6 +121,8 @@ const MoviePage = () => {
   // Movie Details States
   const [movie, setMovie] = useState(null);
   const [pageloading, setPageLoading] = useState(true);
+  // The intro splash waits for this (P1)
+  usePageReady(!pageloading);
   const [showPlayer, setShowPlayer] = useState(false);
 
   // Server Selection
@@ -180,9 +184,11 @@ const MoviePage = () => {
     if (!movieId) return;
     const fetchMovieDetails = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/movie/${movieId}`, API_OPTIONS);
+        // One request for the details and everything the page's sections need (P3)
+        const response = await fetch(`${API_BASE_URL}/movie/${movieId}?${APPEND_QUERY}`, API_OPTIONS);
         if (!response.ok) throw new Error("Movie fetch failed");
         const data = await response.json();
+        seedAppended("movie", data.id, data);
         setMovie(data);
       } catch (error) {
         // Rendering <Navigate replace> below handles the redirect, so the bad URL

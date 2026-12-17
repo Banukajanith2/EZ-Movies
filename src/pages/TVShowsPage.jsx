@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { usePageReady } from "../hooks/usePageReady";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import { parseYearRange, WATCH_REGION } from "../constants/filters";
 import Navbar from "../components/Navbar";
@@ -88,6 +89,8 @@ const TVShowsPage = () => {
   const [tvShows, setTvShows] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  // The intro splash waits for this (P1)
+  usePageReady(!loading);
   const [error, setError] = useState("");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 

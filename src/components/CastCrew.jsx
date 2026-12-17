@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import { useNavigate } from "react-router-dom";
 import { profileSrcSet } from "../utils/tmdbImage";
 import "swiper/css";
@@ -64,9 +65,8 @@ const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
 
     const fetchCredits = async () => {
       try {
-        const response = await fetch(`${API_BASE_URL}/${formattedMediaType}/${id}/credits?language=en-US`, API_OPTIONS);
-        if (!response.ok) throw new Error("Failed to fetch credits");
-        const data = await response.json();
+        // prefetched on watch pages (P3)
+        const data = await tmdbJson(`${API_BASE_URL}/${formattedMediaType}/${id}/credits?language=en-US`);
         setCast((data.cast || []).slice(0, 15));
 
         if (formattedMediaType === "movie") {

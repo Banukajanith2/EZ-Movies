@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePageReady } from "../hooks/usePageReady";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { auth, googleProvider } from "../firebase/config";
@@ -12,6 +13,7 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { currentUser } = useAuth();
+  usePageReady(true); // nothing to load (P1 splash)
   // Where to go after signing in: the page that sent the user here (e.g. /account), else home
   const from = location.state?.from;
   const redirectTo = from ? `${from.pathname}${from.search || ""}` : "/";

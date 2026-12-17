@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 
 /**
  * Module-level cache keyed by "type:id". The hero carousel mounts every slide at
@@ -54,13 +55,8 @@ export const useTitleLogo = (id, mediaType = "movie") => {
 
     const fetchLogo = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/${type}/${id}/images?include_image_language=en,null`,
-          API_OPTIONS
-        );
-        if (!response.ok) throw new Error("Failed to fetch images");
-
-        const data = await response.json();
+        // prefetched on watch pages (P3)
+        const data = await tmdbJson(`${API_BASE_URL}/${type}/${id}/images?include_image_language=en,null`);
         const best = pickLogo(data.logos);
         const result = best
           ? { url: buildUrl(best.file_path), aspectRatio: best.aspect_ratio }

@@ -1,10 +1,12 @@
 import React from "react";
+import { usePageReady } from "../hooks/usePageReady";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 const ErrorPage = () => {
   usePageMeta({ title: "Page Not Found" });
+  usePageReady(true); // nothing to load (P1 splash)
   const homenavigate = useNavigate();
 
   const handleClick = () => {

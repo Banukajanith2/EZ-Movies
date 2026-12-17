@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { useNavigate } from "react-router-dom";
@@ -17,9 +18,9 @@ import "swiper/css/pagination";
 import { useAuth } from "../context/AuthContext";
 
 // ── SELF-CONTAINED SLIDE ITEM COMPONENT ──────────────────────────────────────
-const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
-
-
+// `warm`: this slide is (or has been) next to the visible one. Cold slides skip their
+// backdrop, logo, trailer and IMDb requests until the carousel gets near them (P6).
+const HeroSlideItem = ({ item, handleWatch, onPause, onResume, warm, priority }) => {
   const isMovie = item.media_type === "movie";
   const title = item.title || item.name;
   const year = (item.release_date || item.first_air_date || "").split("-")[0];
@@ -48,14 +49,17 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
   return (
     <div className="hero-slide">
       {/* Backdrop image */}
-      <img
-        className="hero-backdrop"
-        src={`https://image.tmdb.org/t/p/w1280${item.backdrop_path}`}
-        srcSet={srcSet(item.backdrop_path, "backdrop")}
-        sizes="100vw"
-        alt={title}
-        loading="lazy"
-      />
+      {warm && (
+        <img
+          className="hero-backdrop"
+          src={`https://image.tmdb.org/t/p/w1280${item.backdrop_path}`}
+          srcSet={srcSet(item.backdrop_path, "backdrop")}
+          sizes="100vw"
+          alt={title}
+          loading="eager"
+          fetchPriority={priority ? "high" : "auto"}
+        />
+      )}
 
       {/* Gradient overlays */}
       <div className="hero-overlay-bottom" />
@@ -73,12 +77,16 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
 
         {/* Title */}
         <h2 className="hero-title">
-          <TitleLogo
-            id={item.id}
-            mediaType={item.media_type}
-            title={title}
-            logoClassName="title-logo-hero"
-          />
+          {warm ? (
+            <TitleLogo
+              id={item.id}
+              mediaType={item.media_type}
+              title={title}
+              logoClassName="title-logo-hero"
+            />
+          ) : (
+            <span>{title}</span>
+          )}
         </h2>
 
         {/* Overview */}
@@ -95,8 +103,8 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
               </svg>
               Watch Now
             </button>
-            <TrailerButton id={item.id} mediaType={item.media_type} />
-            <ImdbButton id={item.id} mediaType={item.media_type} />
+            {warm && <TrailerButton id={item.id} mediaType={item.media_type} />}
+            {warm && <ImdbButton id={item.id} mediaType={item.media_type} />}
           </div>
 
           {/* Row 2: Secondary Utilities */}
@@ -154,9 +162,20 @@ const HeroCarousel = () => {
   const [items, setItems] = useState([]);
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  // Home's main content: the intro splash waits for the hero (P1)
+  usePageReady(items.length > 0 || failed);
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const swiperRef = useRef(null);
+
+  // Slides allowed to load their heavy parts: the visible one and its neighbours,
+  // and every slide that has been near before (so nothing refetches) (P6)
+  const [warm, setWarm] = useState(() => new Set());
+  const warmAround = (index, count) => {
+    if (!count) return;
+    const near = [index - 1, index, index + 1].map((i) => (i + count) % count);
+    setWarm((prev) => (near.every((i) => prev.has(i)) ? prev : new Set([...prev, ...near])));
+  };
 
   const pauseAutoplay = () => swiperRef.current?.autoplay.stop();
   const resumeAutoplay = () => swiperRef.current?.autoplay.start();
@@ -199,6 +218,7 @@ const HeroCarousel = () => {
           )
           .slice(0, 20);
         setItems(withBackdrop);
+        setWarm(new Set([0, 1, withBackdrop.length - 1].filter((i) => i >= 0)));
         if (!withBackdrop.length) setFailed(true);
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -267,6 +287,7 @@ const HeroCarousel = () => {
             prevEl: ".hero-nav-prev",
           }}
           onSwiper={(swiper) => { swiperRef.current = swiper; }}
+          onRealIndexChange={(swiper) => warmAround(swiper.realIndex, items.length)}
           style={{
             "--swiper-pagination-color": "#6366f1",
             "--swiper-pagination-bullet-inactive-color": "rgba(255,255,255,0.25)",
@@ -274,9 +295,16 @@ const HeroCarousel = () => {
           }}
           className="hero-swiper"
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <SwiperSlide key={`${currentUser?.uid || "guest"}-${item.media_type}-${item.id}`}>
-              <HeroSlideItem item={item} handleWatch={handleWatch} onPause={pauseAutoplay} onResume={resumeAutoplay} />
+              <HeroSlideItem
+                item={item}
+                handleWatch={handleWatch}
+                onPause={pauseAutoplay}
+                onResume={resumeAutoplay}
+                warm={warm.has(index)}
+                priority={index === 0}
+              />
             </SwiperSlide>
           ))}
         </Swiper>

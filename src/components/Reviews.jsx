@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 
 const AVATAR_BASE = "https://image.tmdb.org/t/p/w185";
 
@@ -87,12 +88,8 @@ const Reviews = ({ id, mediaType = "movie" }) => {
 
     const fetchReviews = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/${type}/${id}/reviews?language=en-US&page=1`,
-          API_OPTIONS
-        );
-        if (!response.ok) throw new Error("Failed to fetch reviews");
-        const data = await response.json();
+        // prefetched on watch pages (P3)
+        const data = await tmdbJson(`${API_BASE_URL}/${type}/${id}/reviews?language=en-US&page=1`);
         setReviews(data.results || []);
       } catch (error) {
         console.error("Error fetching reviews:", error);

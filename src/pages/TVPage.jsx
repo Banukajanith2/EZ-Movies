@@ -1,8 +1,10 @@
 import { useParams, useNavigate, useSearchParams, Navigate } from "react-router-dom";
+import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { APPEND_QUERY, seedAppended } from "../utils/tmdbFetch";
 import { useAuth } from "../context/AuthContext";
 import { recordContinueWatching } from "../firebase/useFirestore";
 
@@ -95,6 +97,9 @@ const TVPage = () => {
   // TV Show Core States
   const [tvShow, setTvShow] = useState(null);
   const [pageLoading, setPageLoading] = useState(true);
+  // The intro splash waits for the show and its first episode list (P1)
+  const [firstSeasonDone, setFirstSeasonDone] = useState(false);
+  usePageReady(!pageLoading && (!tvShow || firstSeasonDone));
   const [showPlayer, setShowPlayer] = useState(false);
 
   // Video Streaming Track States
@@ -166,11 +171,13 @@ const TVPage = () => {
 
     const fetchTVDetails = async () => {
       try {
-        const endpoint = `${API_BASE_URL}/tv/${tvId}`;
+        // One request for the details and everything the page's sections need (P3)
+        const endpoint = `${API_BASE_URL}/tv/${tvId}?${APPEND_QUERY}`;
         const response = await fetch(endpoint, API_OPTIONS);
         if (!response.ok) throw new Error("TV show fetch failed");
 
         const data = await response.json();
+        seedAppended("tv", data.id, data);
         setTvShow(data);
         // Keep the starting season if the show has it; otherwise use its first real
         // season (some shows don't start at 1, and a resume link can be outdated).
@@ -214,7 +221,10 @@ const TVPage = () => {
         // fallback (episode_count) takes over.
         setEpisodesList([]);
       } finally {
-        if (!controller.signal.aborted) setEpisodesLoading(false);
+        if (!controller.signal.aborted) {
+          setEpisodesLoading(false);
+          setFirstSeasonDone(true);
+        }
       }
     };
 

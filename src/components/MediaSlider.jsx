@@ -4,7 +4,8 @@ import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Autoplay } from "swiper/modules";
 import { useNavigate } from "react-router-dom";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import { srcSet } from "../utils/tmdbImage";
 import "swiper/css";
 import "swiper/css/navigation";
@@ -173,11 +174,9 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
       setLoading(true);
       setFailed(false);
       try {
-        const response = await fetch(endpoint, { ...API_OPTIONS, signal: controller.signal });
-        // TMDB error payloads (401, 429…) have no `results`; treat them as failures,
-        // not as an empty list.
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        // Throws on TMDB error payloads (401, 429…) instead of treating them as an empty
+        // list. Recommendations are prefetched on watch pages (P3).
+        const data = await tmdbJson(endpoint, { signal: controller.signal });
         if (controller.signal.aborted) return;
         // Endpoints like /tv/popular don't tag items with media_type; take it from the URL (B25)
         const typeFromUrl = /\/tv\//.test(endpoint) ? "tv" : /\/movie\//.test(endpoint) ? "movie" : null;

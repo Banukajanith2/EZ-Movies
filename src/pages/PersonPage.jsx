@@ -1,4 +1,5 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { usePageReady } from "../hooks/usePageReady";
 import { useEffect, useState } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import { profileSrcSet, srcSet } from "../utils/tmdbImage";
@@ -41,6 +42,8 @@ const PersonPage = () => {
 
   const [person, setPerson] = useState(null);
   const [loading, setLoading] = useState(true);
+  // The intro splash waits for this (P1)
+  usePageReady(!loading);
   const [bioExpanded, setBioExpanded] = useState(false);
 
   const personId = slug?.split("-").pop();
