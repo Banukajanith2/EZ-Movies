@@ -1,0 +1,5 @@
+# EZ Movies is a personal project: no crawling or indexing, please.
+# Note: crawlers only read robots.txt at the root of a domain (banukajanith2.github.io/robots.txt),
+# so this copy under /EZ-Movies/ is advisory. The real block is the noindex meta tag in index.html.
+User-agent: *
+Disallow: /

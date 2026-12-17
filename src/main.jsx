@@ -6,9 +6,9 @@ import PageLoad from './components/PageLoad.jsx';
 import Spinner from './components/Spinner.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import KeyedBySlug from './components/KeyedBySlug.jsx';
-import { AuthProvider } from './context/AuthContext.jsx'; // 1. Imported the AuthProvider
-import { ToastProvider } from './context/ToastContext.jsx';
-import { FavoritesProvider } from './context/FavoritesContext.jsx';
+import { AuthProvider } from './context/AuthProvider.jsx'; // 1. Imported the AuthProvider
+import { ToastProvider } from './context/ToastProvider.jsx';
+import { FavoritesProvider } from './context/FavoritesProvider.jsx';
 import './index.css';
 
 const MoviePage  = lazy(() => import('./pages/MoviePage.jsx'));

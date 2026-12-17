@@ -1,6 +1,6 @@
 import { useParams, useNavigate, useSearchParams, Navigate } from "react-router-dom";
 import { idFromSlug } from "../utils/slug";
-import { SERVERS } from "../constants/servers";
+import { SERVERS, savedServerIndex, saveServer } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { CreatePlaylistModal } from "../components/AddToPlaylist";
@@ -58,7 +58,7 @@ const TVPage = () => {
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
   // Server Selection
-  const [activeServer, setActiveServer] = useState(0);
+  const [activeServer, setActiveServer] = useState(savedServerIndex); // last-used server
   // Bumped to force-remount the iframe when the user asks for a reload
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -287,6 +287,7 @@ const TVPage = () => {
 
   const handleServerChange = (index) => {
     setActiveServer(index);
+    saveServer(index);
     if (!showPlayer) handlePlayClick();
   };
 

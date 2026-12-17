@@ -1,7 +1,6 @@
-import { createContext, useContext, useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { createPortal } from "react-dom";
-
-const ToastContext = createContext();
+import { ToastContext } from "./ToastContext";
 
 const ICONS = {
   success: (
@@ -57,4 +56,3 @@ export const ToastProvider = ({ children }) => {
   );
 };
 
-export const useToast = () => useContext(ToastContext);

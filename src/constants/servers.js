@@ -66,3 +66,25 @@ export const SERVERS = [
     tv: (id, s, e) => `https://vidsrc.pm/embed/tv/${id}/${s}/${e}`,
   },
 ];
+
+/* Last-used server, remembered in this browser (shared by movie and TV pages).
+   Stored by label, not index, so reordering or removing entries above can't point it at the
+   wrong provider; a label that no longer exists falls back to the first server. */
+const SERVER_KEY = "ezm.server";
+
+export function savedServerIndex() {
+  try {
+    const i = SERVERS.findIndex((s) => s.label === localStorage.getItem(SERVER_KEY));
+    return i === -1 ? 0 : i;
+  } catch {
+    return 0; // storage blocked (privacy mode, embedded webview)
+  }
+}
+
+export function saveServer(index) {
+  try {
+    localStorage.setItem(SERVER_KEY, SERVERS[index].label);
+  } catch {
+    /* not saved: the choice still applies to this page */
+  }
+}

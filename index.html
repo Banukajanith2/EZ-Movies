@@ -29,9 +29,10 @@
     <!-- Author -->
     <meta name="author" content="Banuka Janith" />
 
-    <!-- Robots for SEO -->
-    <meta name="robots" content="index, follow" />
-    <meta name="googlebot" content="index, follow" />
+    <!-- Personal project: keep search engines out (owner's decision). noindex is what actually
+         works here; see public/robots.txt for why that file alone isn't enough on GitHub Pages. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="googlebot" content="noindex, nofollow" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />

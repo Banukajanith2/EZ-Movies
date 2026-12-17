@@ -1,6 +1,6 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
 import { idFromSlug } from "../utils/slug";
-import { SERVERS } from "../constants/servers";
+import { SERVERS, savedServerIndex, saveServer } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { CreatePlaylistModal } from "../components/AddToPlaylist";
@@ -62,7 +62,7 @@ const MoviePage = () => {
 
   // Server Selection
   const [railTab, setRailTab] = useState("sources"); // right panel tab
-  const [activeServer, setActiveServer] = useState(0);
+  const [activeServer, setActiveServer] = useState(savedServerIndex); // last-used server
   // Bumped to force-remount the iframe when the user asks for a reload
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -215,6 +215,7 @@ const MoviePage = () => {
 
   const handleServerChange = (index) => {
     setActiveServer(index);
+    saveServer(index);
     if (!showPlayer) handlePlayClick();
   };
 

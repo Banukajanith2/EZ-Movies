@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { loadFirestore } from "../firebase/firestore";
+import { FavoritesContext } from "./FavoritesContext";
 
 /**
  * One live listener on users/{uid} for the whole app (P2). Before, every card, slider slide
@@ -10,7 +11,6 @@ import { loadFirestore } from "../firebase/firestore";
  * Logged out: ready is true and both sets are empty.
  */
 const EMPTY = new Set();
-const FavoritesContext = createContext(null);
 
 export const FavoritesProvider = ({ children }) => {
   const { currentUser } = useAuth();
@@ -62,5 +62,3 @@ export const FavoritesProvider = ({ children }) => {
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 };
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const useFavorites = () => useContext(FavoritesContext);
