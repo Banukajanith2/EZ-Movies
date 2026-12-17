@@ -7,6 +7,7 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [, setUserVersion] = useState(0);
 
   useEffect(() => {
     // Listen for auth state changes (login, logout, register)
@@ -21,8 +22,9 @@ export const AuthProvider = ({ children }) => {
   // 🔥 Forces React to update tracking refs when mutations happen to the user object fields
   const refreshUser = () => {
     if (auth.currentUser) {
-      // Cloning the object into a new shallow copy forces a React re-render
-      setCurrentUser({ ...auth.currentUser });
+      // updateProfile() changes auth.currentUser in place. Re-render consumers with a
+      // counter instead of cloning the User, which would drop its methods (getIdToken…) (B22)
+      setUserVersion((v) => v + 1);
     }
   };
 

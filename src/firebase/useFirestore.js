@@ -73,6 +73,17 @@ export const getUserFavoriteIds = async (userId) => {
  * CUSTOM PLAYLIST ACTIONS: Manage mixed-media lists as user subcollections
  */
 
+// Keep the first copy of each title (same type + id)
+const dedupeItems = (items) => {
+  const seen = new Set();
+  return items.filter((it) => {
+    const key = `${it.type}-${Number(it.id)}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 // Fetch all custom playlists created by a specific user
 export const getUserPlaylists = async (userId) => {
   try {
@@ -80,7 +91,18 @@ export const getUserPlaylists = async (userId) => {
     // From the server, not the cache: offline, getDocs() quietly returns an empty cache
     // ("No playlists yet") instead of failing, so the user never learns why.
     const snapshot = await getDocsFromServer(playlistsRef);
-    return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    return snapshot.docs.map((docSnap) => {
+      const data = docSnap.data();
+      const items = dedupeItems(data.items || []);
+      if (items.length !== (data.items || []).length) {
+        // Playlists saved before add-time dedupe can hold the same title twice: save the
+        // cleaned list back (owner-approved B26 cleanup). Background, never throws.
+        setDoc(docSnap.ref, { items }, { merge: true }).catch((err) =>
+          console.error("Couldn't save de-duplicated playlist:", err)
+        );
+      }
+      return { id: docSnap.id, ...data, items };
+    });
   } catch (error) {
     console.error("Error fetching user playlists:", error);
     throw error;

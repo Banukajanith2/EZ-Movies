@@ -16,8 +16,8 @@ const SliderCard = ({ item }) => {
   const navigate = useNavigate();
 
 
-  // Determine media classification dynamically
-  const isMovie = item.media_type === "movie" || item.release_date !== undefined;
+  // media_type is set for every item when the row is fetched (B25)
+  const isMovie = item.media_type === "movie";
   const title = item.title || item.name;
   const year = (item.release_date || item.first_air_date || "").split("-")[0];
   const isTV = !item.title && item.name;
@@ -179,7 +179,13 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         if (controller.signal.aborted) return;
-        setItems((data.results || []).slice(0, 25));
+        // Endpoints like /tv/popular don't tag items with media_type; take it from the URL (B25)
+        const typeFromUrl = /\/tv\//.test(endpoint) ? "tv" : /\/movie\//.test(endpoint) ? "movie" : null;
+        setItems(
+          (data.results || [])
+            .slice(0, 25)
+            .map((it) => ({ ...it, media_type: it.media_type || typeFromUrl || (it.title ? "movie" : "tv") }))
+        );
       } catch (error) {
         if (controller.signal.aborted) return;
         console.error(`Error fetching ${title}:`, error);

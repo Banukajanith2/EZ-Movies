@@ -1,35 +1,17 @@
-import { useNavigate } from "react-router-dom";
-
 const PlaylistCard = ({
   playlist: {
-    id,
     name,
     items = [],
   },
   className = "",
   onClick,
 }) => {
-  const navigate = useNavigate();
-
   const firstItem = items.length > 0 ? items[0] : null;
   const posterPath = firstItem?.poster_path;
   const itemCount = items.length;
 
-  const createSlug = (text, uid) => {
-    const slug = (text || "unnamed-playlist")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-    return `${slug}-${uid}`;
-  };
-
-  const handleClick = (e) => {
-    if (onClick) {
-      onClick(e);
-    } else {
-      navigate(`/playlist/${createSlug(name, id)}`);
-    }
-  };
+  // There is no playlist route: the Account page opens playlists inline via onClick (B23)
+  const handleClick = (e) => onClick?.(e);
 
   return (
     <div className={`movie-card-new cursor-pointer ${className}`} onClick={handleClick}>

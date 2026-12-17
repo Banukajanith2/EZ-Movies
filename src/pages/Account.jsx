@@ -10,6 +10,7 @@ import PlaylistCard from "../components/PlaylistCard";
 import PlaylistPage from "../components/PlaylistPage";
 import { MovieCardSkeletonGrid } from "../components/MovieCardSkeleton";
 import DefaultAvatar from "../components/DefaultAvatar";
+import { authErrorMessage } from "../utils/authErrors";
 
 // Firebase Modules
 import { db, auth } from "../firebase/config"; 
@@ -183,13 +184,14 @@ const Account = () => {
       setStatusMsg({ type: "success", text: "Account profile changes saved successfully!" });
     } catch (error) {
       console.error("Error updating account credentials details:", error);
-      let localizedError = "An error occurred while saving changes.";
-      if (error.code === "auth/wrong-password") {
-        localizedError = "The current password provided is invalid.";
-      } else if (error.message) {
-        localizedError = error.message;
-      }
-      setStatusMsg({ type: "error", text: localizedError });
+      // Firebase errors have a code; our own validation errors (thrown above) only a message
+      const isWrongPassword = ["auth/invalid-credential", "auth/wrong-password"].includes(error.code);
+      const text = isWrongPassword
+        ? "Your current password is incorrect."
+        : error.code
+          ? authErrorMessage(error, "Couldn't save your changes. Please try again.")
+          : error.message || "Couldn't save your changes. Please try again.";
+      setStatusMsg({ type: "error", text });
     } finally {
       setIsUpdating(false);
     }

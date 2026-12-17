@@ -15,6 +15,7 @@ const GROUPS = [
  */
 const WatchProviders = ({ id, mediaType = "movie", region }) => {
   const [data, setData] = useState(null);
+  const [shownRegion, setShownRegion] = useState(null); // the country the data is actually for
   const [loading, setLoading] = useState(true);
 
   // Best-effort region guess from the browser locale (e.g. "en-GB" → "GB")
@@ -35,7 +36,10 @@ const WatchProviders = ({ id, mediaType = "movie", region }) => {
         const response = await fetch(`${API_BASE_URL}/${type}/${id}/watch/providers`, API_OPTIONS);
         if (!response.ok) throw new Error("Failed to fetch watch providers");
         const json = await response.json();
-        setData(json.results?.[country] || json.results?.US || null);
+        // No listing for the visitor's country: fall back to the US, and label it as US (B18)
+        const region = json.results?.[country] ? country : json.results?.US ? "US" : null;
+        setShownRegion(region);
+        setData(region ? json.results[region] : null);
       } catch (error) {
         console.error("Error fetching watch providers:", error);
       } finally {
@@ -75,9 +79,13 @@ const WatchProviders = ({ id, mediaType = "movie", region }) => {
             target="_blank"
             rel="noopener noreferrer"
             className="wp-card-count hover:brightness-110"
-            title="Full availability on TMDB"
+            title={
+              shownRegion === country
+                ? "Full availability on TMDB"
+                : `Not listed for your country (${country}), showing ${shownRegion}. Full availability on TMDB`
+            }
           >
-            {country}
+            {shownRegion}
           </a>
         )}
       </div>

@@ -6,6 +6,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithP
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { authErrorMessage } from "../utils/authErrors";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -37,7 +38,8 @@ const Login = () => {
       }
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err.message.replace("Firebase: ", ""));
+      console.error("Sign-in failed:", err);
+      setError(authErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -50,7 +52,8 @@ const Login = () => {
       await signInWithPopup(auth, googleProvider);
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      setError(err.message.replace("Firebase: ", ""));
+      console.error("Google sign-in failed:", err);
+      setError(authErrorMessage(err));
     } finally {
       setLoading(false);
     }

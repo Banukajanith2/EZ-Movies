@@ -13,7 +13,10 @@ import { useTitleLogo } from "../hooks/useTitleLogo";
  */
 const TitleLogo = ({ id, mediaType, title, textClassName = "", logoClassName = "" }) => {
   const logo = useTitleLogo(id, mediaType);
-  const [loaded, setLoaded] = useState(false);
+  // Remember WHICH url finished loading, so a new logo (component reused for another
+  // title) starts hidden again instead of inheriting "loaded" (B20)
+  const [loadedUrl, setLoadedUrl] = useState(null);
+  const loaded = !!logo && loadedUrl === logo.url;
 
   if (!logo) return <span className={textClassName}>{title}</span>;
 
@@ -24,8 +27,8 @@ const TitleLogo = ({ id, mediaType, title, textClassName = "", logoClassName = "
         src={logo.url}
         alt={title}
         className={`title-logo ${logoClassName} ${loaded ? "is-loaded" : "is-pending"}`}
-        onLoad={() => setLoaded(true)}
-        onError={() => setLoaded(false)}
+        onLoad={() => setLoadedUrl(logo.url)}
+        onError={() => setLoadedUrl(null)}
         loading="lazy"
         draggable="false"
       />
