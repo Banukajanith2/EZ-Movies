@@ -3,29 +3,27 @@ import { idFromSlug } from "../utils/slug";
 import { SERVERS } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
-import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
+import { CreatePlaylistModal } from "../components/AddToPlaylist";
+import TitleDetails from "../components/TitleDetails";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
-import { APPEND_QUERY, seedAppended } from "../utils/tmdbFetch";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { APPEND_QUERY, seedAppended, tmdbJson } from "../utils/tmdbFetch";
 import { useAuth } from "../context/AuthContext";
 import { recordContinueWatching } from "../firebase/useFirestore";
 
 import Spinner from "../components/Spinner";
 import Navbar from "../components/Navbar";
-import TrailerButton from "../components/TrailerButton";
-import ImdbButton from "../components/ImdbButton";
-import ShareButton from "../components/ShareButton";
 import CastCrew from "../components/CastCrew";
 import MediaSlider from "../components/MediaSlider.jsx";
 import Footer from "../components/Footer";
 import BackToTop from "../components/BackToTop";
 import WatchProviders from "../components/WatchProviders";
-import RatingGauge from "../components/RatingGauge";
 import Reviews from "../components/Reviews";
 import SeasonsOverview from "../components/SeasonsOverview";
 import ShortcutsHelp from "../components/ShortcutsHelp";
 import TitleLogo from "../components/TitleLogo";
 import NextEpisode from "../components/NextEpisode";
+import RailTabs from "../components/RailTabs";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { srcSet } from "../utils/tmdbImage";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
@@ -55,6 +53,7 @@ const TVPage = () => {
   // Video Streaming Track States
   const [selectedSeason, setSelectedSeason] = useState(() => resumeRef.current.season);
   const [selectedEpisode, setSelectedEpisode] = useState(() => resumeRef.current.episode);
+  const [railTab, setRailTab] = useState("episodes"); // right panel tab
   const [episodesList, setEpisodesList] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
@@ -119,14 +118,11 @@ const TVPage = () => {
   useEffect(() => {
     if (!tvId) return;
 
+    const controller = new AbortController();
     const fetchTVDetails = async () => {
       try {
         // One request for the details and everything the page's sections need (P3)
-        const endpoint = `${API_BASE_URL}/tv/${tvId}?${APPEND_QUERY}`;
-        const response = await fetch(endpoint, API_OPTIONS);
-        if (!response.ok) throw new Error("TV show fetch failed");
-
-        const data = await response.json();
+        const data = await tmdbJson(`${API_BASE_URL}/tv/${tvId}?${APPEND_QUERY}`, { signal: controller.signal });
         seedAppended("tv", data.id, data);
         setTvShow(data);
         // Keep the starting season if the show has it; otherwise use its first real
@@ -137,13 +133,16 @@ const TVPage = () => {
           setSelectedEpisode(1);
         }
       } catch (error) {
+        if (controller.signal.aborted) return;
         // Rendering <Navigate replace> below handles the redirect (see MoviePage)
         console.error("Error fetching TV details:", error);
       } finally {
-        setPageLoading(false);
+        // An aborted request must not end loading: that would redirect to 404
+        if (!controller.signal.aborted) setPageLoading(false);
       }
     };
     fetchTVDetails();
+    return () => controller.abort();
   }, [tvId]);
 
   // 2. Fetch Episode lists when Season changes
@@ -157,11 +156,9 @@ const TVPage = () => {
     const fetchSeasonDetails = async () => {
       setEpisodesLoading(true);
       try {
-        const endpoint = `${API_BASE_URL}/tv/${tvId}/season/${selectedSeason}`;
-        const response = await fetch(endpoint, { ...API_OPTIONS, signal: controller.signal });
-        if (!response.ok) throw new Error("Season details fetch failed");
-
-        const data = await response.json();
+        const data = await tmdbJson(`${API_BASE_URL}/tv/${tvId}/season/${selectedSeason}`, {
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         setEpisodesList(data.episodes || []);
       } catch (error) {
@@ -245,8 +242,6 @@ const TVPage = () => {
   const standardSeasons = tvShow.seasons?.filter((s) => s.season_number > 0) || [];
 
   const year = tvShow.first_air_date ? tvShow.first_air_date.split("-")[0] : null;
-  const lang = tvShow.original_language === "en" ? "EN" : tvShow.original_language?.toUpperCase();
-  const rating = tvShow.vote_average ? tvShow.vote_average.toFixed(1) : null;
   const spokenLanguage =
     tvShow.original_language === "en"
       ? "English"
@@ -273,17 +268,22 @@ const TVPage = () => {
   const activeEpisode = episodesList.find((ep) => ep.episode_number === selectedEpisode);
 
 
+  // Fact list in the details block (year, seasons and language are in its metadata line)
   const facts = [
     { key: "Status", value: tvShow.status },
-    { key: "Seasons", value: tvShow.number_of_seasons },
-    { key: "Episodes", value: tvShow.number_of_episodes },
     { key: "Network", value: tvShow.networks?.[0]?.name },
+    { key: "Episodes", value: tvShow.number_of_episodes?.toLocaleString("en-US") },
     { key: "First aired", value: tvShow.first_air_date },
-    { key: "Language", value: spokenLanguage },
+    { key: "Last aired", value: tvShow.last_air_date },
   ].filter((fact) => fact.value);
 
   // Recording to Continue Watching happens in the effect above
   const handlePlayClick = () => setShowPlayer(true);
+  // "Play" in the details block: start the player and bring it into view
+  const startFromDetails = () => {
+    handlePlayClick();
+    playerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   const handleServerChange = (index) => {
     setActiveServer(index);
@@ -334,7 +334,7 @@ const TVPage = () => {
 
       <Navbar />
 
-      <div className="wp-shell">
+      <div className="wp-shell wp-shell-wide">
 
         {/* ── Top bar ── */}
         <div className="wp-topbar wp-rise" style={{ "--d": "0s" }}>
@@ -420,302 +420,229 @@ const TVPage = () => {
             </div>
 
             {/* Player status bar + episode stepper */}
-            <div className="wp-playbar">
-              <span className="wp-playbar-label">
-                {showPlayer && <i className="wp-live-dot" />}
-                <span className="truncate">
-                  <b>S{selectedSeason} · E{selectedEpisode}</b>
-                  {activeEpisode?.name ? ` — ${activeEpisode.name}` : ""}
+            {/* Now playing + (for returning series) the next episode, as one card (F9) */}
+            <div className="wp-nowcard">
+              <div className="wp-playbar">
+                <span className="wp-playbar-label">
+                  {showPlayer && <i className="wp-live-dot" />}
+                  <span className="truncate">
+                    <b>S{selectedSeason} · E{selectedEpisode}</b>
+                    {activeEpisode?.name ? ` — ${activeEpisode.name}` : ""}
+                  </span>
                 </span>
-              </span>
 
-              <div className="wp-playbar-actions">
-                <button
-                  className="wp-ghost-btn"
-                  onClick={() => setSelectedEpisode((n) => Math.max(1, n - 1))}
-                  disabled={selectedEpisode <= 1}
-                  title="Previous episode"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-                  </svg>
-                  Prev
-                </button>
-                <button
-                  className="wp-ghost-btn"
-                  onClick={() => handleEpisodeSelect(Math.min(seasonEpisodeCount, selectedEpisode + 1))}
-                  disabled={selectedEpisode >= seasonEpisodeCount}
-                  title="Next episode"
-                >
-                  Next
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-                  </svg>
-                </button>
-                <button
-                  className="wp-ghost-btn"
-                  onClick={() => setReloadKey((k) => k + 1)}
-                  disabled={!showPlayer}
-                  title="Reload the current source (R)"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992V4.356m-4.992 4.992-1.5-1.5A7.5 7.5 0 0 0 4.5 12m15-3.652V12a7.5 7.5 0 0 1-12.516 5.652l-1.5-1.5m0 0H2.985v4.992" />
-                  </svg>
-                  Reload
-                </button>
-                <button className="wp-ghost-btn" onClick={toggleFullscreen} title="Fullscreen (F)">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
-                  </svg>
-                </button>
-                <button
-                  className="wp-ghost-btn"
-                  onClick={() => setShowShortcuts(true)}
-                  title="Keyboard shortcuts (?)"
-                  aria-label="Keyboard shortcuts"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 9h.008v.008H6V9Zm3 0h.008v.008H9V9Zm3 0h.008v.008H12V9Zm3 0h.008v.008H15V9Zm3 0h.008v.008H18V9ZM6 12h.008v.008H6V12Zm12 0h.008v.008H18V12ZM9 15h6M3.75 6h16.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H3.75a1.5 1.5 0 0 1-1.5-1.5v-9a1.5 1.5 0 0 1 1.5-1.5Z" />
-                  </svg>
-                </button>
+                <div className="wp-playbar-actions">
+                  <button
+                    className="wp-ghost-btn"
+                    onClick={() => setSelectedEpisode((n) => Math.max(1, n - 1))}
+                    disabled={selectedEpisode <= 1}
+                    title="Previous episode"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+                    </svg>
+                    Prev
+                  </button>
+                  <button
+                    className="wp-ghost-btn"
+                    onClick={() => handleEpisodeSelect(Math.min(seasonEpisodeCount, selectedEpisode + 1))}
+                    disabled={selectedEpisode >= seasonEpisodeCount}
+                    title="Next episode"
+                  >
+                    Next
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                    </svg>
+                  </button>
+                  <button
+                    className="wp-ghost-btn"
+                    onClick={() => setReloadKey((k) => k + 1)}
+                    disabled={!showPlayer}
+                    title="Reload the current source (R)"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992V4.356m-4.992 4.992-1.5-1.5A7.5 7.5 0 0 0 4.5 12m15-3.652V12a7.5 7.5 0 0 1-12.516 5.652l-1.5-1.5m0 0H2.985v4.992" />
+                    </svg>
+                    Reload
+                  </button>
+                  <button className="wp-ghost-btn" onClick={toggleFullscreen} title="Fullscreen (F)">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                    </svg>
+                  </button>
+                  <button
+                    className="wp-ghost-btn"
+                    onClick={() => setShowShortcuts(true)}
+                    title="Keyboard shortcuts (?)"
+                    aria-label="Keyboard shortcuts"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9h.008v.008H6V9Zm3 0h.008v.008H9V9Zm3 0h.008v.008H12V9Zm3 0h.008v.008H15V9Zm3 0h.008v.008H18V9ZM6 12h.008v.008H6V12Zm12 0h.008v.008H18V12ZM9 15h6M3.75 6h16.5a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H3.75a1.5 1.5 0 0 1-1.5-1.5v-9a1.5 1.5 0 0 1 1.5-1.5Z" />
+                    </svg>
+                  </button>
+                </div>
               </div>
+
+              <NextEpisode
+                variant="strip"
+                episode={tvShow.next_episode_to_air}
+                onSelect={(season, episode) => {
+                  setSelectedSeason(season);
+                  setSelectedEpisode(episode);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
             </div>
           </div>
 
           {/* ── Rail ── */}
           <aside className="wp-rail wp-rise" style={{ "--d": "0.12s" }}>
 
-            {/* Sources */}
+            {/* Episodes · Sources · Where to watch, as tabs (owner: episodes were last in the rail) */}
             <div className="wp-card">
-              <div className="wp-card-head">
-                <span className="wp-card-title">Sources</span>
-                <span className="wp-card-count">{SERVERS.length}</span>
-              </div>
-              <div className="wp-card-body">
-                <div className="wp-server-grid">
-                  {SERVERS.map((server, index) => (
-                    <button
-                      key={server.label}
-                      onClick={() => handleServerChange(index)}
-                      className={`wp-server ${activeServer === index ? "is-active" : ""}`}
-                      aria-pressed={activeServer === index}
+              <RailTabs
+                label="Episodes, sources and where to watch"
+                active={railTab}
+                onChange={setRailTab}
+                tabs={[
+                  { id: "episodes", label: "Episodes", count: seasonEpisodeCount },
+                  { id: "sources", label: "Sources", count: SERVERS.length },
+                  { id: "watch", label: "Where to watch" },
+                ]}
+              />
+
+              <div className="wp-card-body wp-rail-panel" role="tabpanel" id="rail-tab-panel" aria-labelledby={`rail-tab-${railTab}`}>
+                {railTab === "episodes" && (
+                  <>
+                    <select
+                      value={selectedSeason}
+                      onChange={(e) => {
+                        setSelectedSeason(Number(e.target.value));
+                        setSelectedEpisode(1);
+                      }}
+                      className="wp-select"
+                      aria-label="Select season"
                     >
-                      <span className="wp-server-dot" />
-                      <span className="wp-server-label">{server.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="wp-hint">
-                  Some sources lag behind on new episodes — switch if this one won't load.
-                </p>
+                      {standardSeasons.length > 0 ? (
+                        standardSeasons.map((s) => (
+                          <option key={s.id} value={s.season_number}>
+                            Season {s.season_number}
+                            {s.episode_count ? ` · ${s.episode_count} episodes` : ""}
+                          </option>
+                        ))
+                      ) : (
+                        <option value={1}>Season 1</option>
+                      )}
+                    </select>
+
+                    <div className="wp-eplist">
+                      {episodesLoading ? (
+                        Array.from({ length: 5 }).map((_, i) => (
+                          <div key={i} className="wp-ep-skeleton" />
+                        ))
+                      ) : episodesList.length > 0 ? (
+                        episodesList.map((ep) => (
+                          <button
+                            key={ep.id}
+                            onClick={() => handleEpisodeSelect(ep.episode_number)}
+                            className={`wp-ep ${selectedEpisode === ep.episode_number ? "is-active" : ""}`}
+                          >
+                            <span className="wp-ep-thumb">
+                              {ep.still_path ? (
+                                <img
+                                  src={`https://image.tmdb.org/t/p/w185${ep.still_path}`}
+                                  srcSet={srcSet(ep.still_path, "still")}
+                                  sizes="86px"
+                                  alt={ep.name || `Episode ${ep.episode_number}`}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-muted">
+                                  <path fillRule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clipRule="evenodd" />
+                                </svg>
+                              )}
+                              <span className="wp-ep-badge">E{ep.episode_number}</span>
+                            </span>
+
+                            <span className="wp-ep-body">
+                              <span className="wp-ep-title">{ep.name || `Episode ${ep.episode_number}`}</span>
+                              <span className="wp-ep-meta">
+                                {[ep.runtime ? `${ep.runtime}m` : null, ep.air_date]
+                                  .filter(Boolean)
+                                  .join(" · ") || "—"}
+                              </span>
+                              {selectedEpisode === ep.episode_number && showPlayer && (
+                                <span className="wp-ep-now">Now playing</span>
+                              )}
+                            </span>
+                          </button>
+                        ))
+                      ) : (
+                        Array.from({ length: seasonEpisodeCount }, (_, i) => i + 1).map((num) => (
+                          <button
+                            key={num}
+                            onClick={() => handleEpisodeSelect(num)}
+                            className={`wp-ep ${selectedEpisode === num ? "is-active" : ""}`}
+                          >
+                            <span className="wp-ep-thumb">
+                              <span className="wp-ep-badge">E{num}</span>
+                            </span>
+                            <span className="wp-ep-body">
+                              <span className="wp-ep-title">Episode {num}</span>
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {railTab === "sources" && (
+                  <>
+                    <div className="wp-server-grid">
+                      {SERVERS.map((server, index) => (
+                        <button
+                          key={server.label}
+                          onClick={() => handleServerChange(index)}
+                          className={`wp-server ${activeServer === index ? "is-active" : ""}`}
+                          aria-pressed={activeServer === index}
+                        >
+                          <span className="wp-server-dot" />
+                          <span className="wp-server-label">{server.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="wp-hint">
+                      Some sources lag behind on new episodes — switch if this one won't load.
+                    </p>
+                  </>
+                )}
+
+                {railTab === "watch" && <WatchProviders id={tvShow.id} mediaType="tv" bare />}
               </div>
             </div>
 
-            {/* Upcoming episode for returning series */}
-            <NextEpisode
-              episode={tvShow.next_episode_to_air}
-              onSelect={(season, episode) => {
-                setSelectedSeason(season);
-                setSelectedEpisode(episode);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            />
 
-            {/* Legal streaming availability */}
-            <WatchProviders id={tvShow.id} mediaType="tv" />
-
-            {/* Episodes */}
-            <div className="wp-card">
-              <div className="wp-card-head">
-                <span className="wp-card-title">Episodes</span>
-                <span className="wp-card-count">{seasonEpisodeCount}</span>
-              </div>
-              <div className="wp-card-body">
-                <select
-                  value={selectedSeason}
-                  onChange={(e) => {
-                    setSelectedSeason(Number(e.target.value));
-                    setSelectedEpisode(1);
-                  }}
-                  className="wp-select"
-                  aria-label="Select season"
-                >
-                  {standardSeasons.length > 0 ? (
-                    standardSeasons.map((s) => (
-                      <option key={s.id} value={s.season_number}>
-                        Season {s.season_number}
-                        {s.episode_count ? ` · ${s.episode_count} episodes` : ""}
-                      </option>
-                    ))
-                  ) : (
-                    <option value={1}>Season 1</option>
-                  )}
-                </select>
-
-                <div className="wp-eplist">
-                  {episodesLoading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <div key={i} className="wp-ep-skeleton" />
-                    ))
-                  ) : episodesList.length > 0 ? (
-                    episodesList.map((ep) => (
-                      <button
-                        key={ep.id}
-                        onClick={() => handleEpisodeSelect(ep.episode_number)}
-                        className={`wp-ep ${selectedEpisode === ep.episode_number ? "is-active" : ""}`}
-                      >
-                        <span className="wp-ep-thumb">
-                          {ep.still_path ? (
-                            <img
-                              src={`https://image.tmdb.org/t/p/w185${ep.still_path}`}
-                              srcSet={srcSet(ep.still_path, "still")}
-                              sizes="86px"
-                              alt={ep.name || `Episode ${ep.episode_number}`}
-                              loading="lazy"
-                            />
-                          ) : (
-                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-muted">
-                              <path fillRule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clipRule="evenodd" />
-                            </svg>
-                          )}
-                          <span className="wp-ep-badge">E{ep.episode_number}</span>
-                        </span>
-
-                        <span className="wp-ep-body">
-                          <span className="wp-ep-title">{ep.name || `Episode ${ep.episode_number}`}</span>
-                          <span className="wp-ep-meta">
-                            {[ep.runtime ? `${ep.runtime}m` : null, ep.air_date]
-                              .filter(Boolean)
-                              .join(" · ") || "—"}
-                          </span>
-                          {selectedEpisode === ep.episode_number && showPlayer && (
-                            <span className="wp-ep-now">Now playing</span>
-                          )}
-                        </span>
-                      </button>
-                    ))
-                  ) : (
-                    Array.from({ length: seasonEpisodeCount }, (_, i) => i + 1).map((num) => (
-                      <button
-                        key={num}
-                        onClick={() => handleEpisodeSelect(num)}
-                        className={`wp-ep ${selectedEpisode === num ? "is-active" : ""}`}
-                      >
-                        <span className="wp-ep-thumb">
-                          <span className="wp-ep-badge">E{num}</span>
-                        </span>
-                        <span className="wp-ep-body">
-                          <span className="wp-ep-title">Episode {num}</span>
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
           </aside>
 
           {/* ── Poster + info — sits under the player so the tall rail has a partner column ── */}
-        <section className="wp-detail wp-rise" style={{ "--d": "0.18s" }}>
-          <div className="wp-poster">
-            <img
-              src={tvShow.poster_path ? `https://image.tmdb.org/t/p/w500${tvShow.poster_path}` : placeholder}
-              srcSet={srcSet(tvShow.poster_path)}
-              sizes="(min-width: 1024px) 210px, 160px"
-              alt={tvShow.name}
-            />
-          </div>
-
-          <div className="wp-info">
-            <h1 className="wp-title">{tvShow.name}</h1>
-            {tvShow.tagline && <p className="wp-tagline">“{tvShow.tagline}”</p>}
-
-            <div className="wp-badges">
-              <span className="wp-badge wp-badge-type">TV Show</span>
-              {year && <span className="wp-badge">{year}</span>}
-              {tvShow.number_of_seasons && (
-                <span className="wp-badge">
-                  {tvShow.number_of_seasons} season{tvShow.number_of_seasons > 1 ? "s" : ""}
-                </span>
-              )}
-              {rating && (
-                <span className="wp-badge wp-badge-imdb">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                    <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clipRule="evenodd" />
-                  </svg>
-                  {rating}
-                </span>
-              )}
-              {lang && <span className="wp-badge">{lang}</span>}
-            </div>
-
-            {tvShow.genres?.length > 0 && (
-              <div className="wp-genres">
-                {tvShow.genres.map((genre) => (
-                  <span className="wp-genre" key={genre.id}>{genre.name}</span>
-                ))}
-              </div>
-            )}
-
-            {tvShow.overview && <p className="wp-overview">{tvShow.overview}</p>}
-
-            <div className="mt-6">
-              <RatingGauge value={tvShow.vote_average} count={tvShow.vote_count} />
-            </div>
-
-            {facts.length > 0 && (
-              <div className="wp-facts">
-                {facts.map((fact) => (
-                  <div className="wp-fact" key={fact.key}>
-                    <p className="wp-fact-k">{fact.key}</p>
-                    <p className="wp-fact-v">{fact.value}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Action Bar */}
-            <div className="wp-actions">
-              <TrailerButton id={tvShow.id} mediaType="tv" />
-              <ImdbButton id={tvShow.id} mediaType="tv" />
-
-              <button
-                onClick={actions.toggleFavorite}
-                className={`ui-icon-btn ${actions.isFavorite ? "is-fav" : ""}`}
-                aria-label="Favorite TV Show"
-                title={actions.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill={actions.isFavorite ? "currentColor" : "none"}
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
-                </svg>
-              </button>
-
-              {/* Playlist button + dropdown anchor */}
-              <div className="relative flex items-center justify-center">
-                <button
-                  onClick={actions.toggleMenu}
-                  className={`ui-icon-btn ${actions.menuOpen ? "is-open" : ""}`}
-                  aria-label="Add to Playlist"
-                  title="Add to Playlist"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                </button>
-
-                <PlaylistMenu actions={actions} className="left-0 top-12" />
-              </div>
-
-              <ShareButton className="ui-icon-btn" />
-            </div>
-          </div>
-          </section>
+        <TitleDetails
+          type="tv"
+          item={tvShow}
+          title={tvShow.name}
+          meta={[
+            year,
+            tvShow.number_of_seasons
+              ? `${tvShow.number_of_seasons} season${tvShow.number_of_seasons > 1 ? "s" : ""}`
+              : null,
+            spokenLanguage,
+          ]}
+          facts={facts}
+          actions={actions}
+          onPlay={startFromDetails}
+          playLabel={`Play S${selectedSeason} · E${selectedEpisode}`}
+          playing={showPlayer}
+        />
         </div>
 
         <div className="wp-rise" style={{ "--d": "0.24s" }}>

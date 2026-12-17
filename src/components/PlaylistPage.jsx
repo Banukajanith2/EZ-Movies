@@ -2,8 +2,7 @@ import { useMemo } from "react";
 import MovieCard from "./MovieCard";
 import TvCard from "./TvCard";
 import { useToast } from "../context/ToastContext";
-import { db } from "../firebase/config";
-import { doc, deleteDoc, updateDoc, arrayRemove } from "firebase/firestore";
+import { deletePlaylist, removeItemFromPlaylist } from "../firebase/useFirestore";
 import { isMovieItem, adaptStoredMediaItem } from "../utils/mediaAdapter";
 
 /** A movie and a TV show can share a TMDB id, so the type is part of the identity */
@@ -26,8 +25,7 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChan
     if (!confirmDelete) return;
 
     try {
-      const playlistRef = doc(db, "users", userId, "playlists", playlist.id);
-      await deleteDoc(playlistRef);
+      await deletePlaylist(userId, playlist.id);
       
       if (onPlaylistDeleted) {
         onPlaylistDeleted(playlist.id);
@@ -50,10 +48,7 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChan
     onItemsChange?.((prevItems) => prevItems.filter((item) => item !== itemToRemove));
 
     try {
-      const playlistRef = doc(db, "users", userId, "playlists", playlist.id);
-      await updateDoc(playlistRef, {
-        items: arrayRemove(itemToRemove),
-      });
+      await removeItemFromPlaylist(userId, playlist.id, itemToRemove);
     } catch (error) {
       console.error("Error removing item from playlist array:", error);
       showToast("Couldn't remove that item. Please try again.", "error");

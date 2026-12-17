@@ -768,6 +768,21 @@
 .wp-shell {
   @apply relative z-10 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-24 pb-10;
 }
+/* Movie / TV watch pages: wider (owner), room for a wider right panel */
+.wp-shell.wp-shell-wide { max-width: 1600px; }
+/* Laptop/PC: the page is also limited by the window HEIGHT, so the player + now-playing card (and the
+   rail beside them, same height) fit on screen: player top ≈ 144px, now-playing card below it
+   (--wp-below: 64px, 102px with the TV "Up next" strip), 16px gap at the bottom →
+   player height ≤ 100vh - 160px - --wp-below; page width = player width + 400px rail + 20px gap + 64px padding.
+   Never narrower than 1100px. */
+@media (min-width: 1280px) {
+  .wp-shell.wp-shell-wide {
+    --wp-below: 64px;
+    @apply px-8;
+    max-width: clamp(1100px, calc((100vh - 160px - var(--wp-below)) * 16 / 9 + 484px), 1600px);
+  }
+  .wp-shell.wp-shell-wide:has(.next-strip) { --wp-below: 102px; }
+}
 
 /* ── Top bar: back + breadcrumbs ── */
 .wp-topbar { @apply flex items-center justify-between gap-3 mb-4; }
@@ -791,13 +806,20 @@
   .wp-stage {
     grid-template-columns: minmax(0, 1fr) 340px;
     grid-template-rows: auto auto;
-    gap: 20px;
+    gap: 16px 20px; /* 16px between rows, 20px between player column and rail */
   }
-  /* Rail spans both rows so a long episode list is balanced by the detail
-     block beneath the player instead of leaving a dead gutter. */
+  /* F9: row 1 = player + now-playing card | rail; row 2 = the details card across the full width.
+     `contain: size` stops the rail's content from sizing row 1, and stretch makes it exactly as tall
+     as the player column; its tab panel scrolls inside. */
   .wp-stage-main { grid-column: 1; grid-row: 1; }
-  .wp-rail { grid-column: 2; grid-row: 1 / span 2; }
-  .wp-detail { grid-column: 1; grid-row: 2; }
+  .wp-rail { grid-column: 2; grid-row: 1; align-self: stretch; contain: size; }
+  .wp-rail > .wp-card { @apply flex-1 min-h-0 flex flex-col; }
+  .wp-rail-panel { @apply flex-1 min-h-0 flex flex-col overflow-y-auto; scrollbar-width: thin; }
+  .wp-rail-panel .wp-eplist { @apply flex-1 min-h-0; max-height: none; }
+}
+
+@media (min-width: 1280px) {
+  .wp-shell-wide .wp-stage { grid-template-columns: minmax(0, 1fr) 400px; }
 }
 
 .wp-stage-main { @apply min-w-0; }
@@ -876,6 +898,39 @@
   backdrop-filter: blur(14px);
 }
 
+/* Now-playing card (F9): the play bar plus, for returning series, an "Up next" strip */
+.wp-nowcard {
+  @apply mt-3 rounded-xl border border-brand-text/10 overflow-hidden;
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  backdrop-filter: blur(14px);
+}
+.wp-nowcard > .wp-playbar { @apply mt-0 border-0 rounded-none; background: transparent; backdrop-filter: none; }
+
+.next-strip {
+  @apply w-full flex items-center gap-x-3 gap-y-1 flex-wrap px-3.5 py-2.5 text-left text-xs cursor-pointer border-t border-dashed;
+  border-color: var(--wp-ring);
+  background: var(--wp-soft);
+  transition: filter 0.2s ease;
+}
+.next-strip:hover { filter: brightness(1.12); }
+/* Centre the text on its cap height, not its line box: the all-caps "UP NEXT" / "S1 · E832" otherwise sit
+   higher than the mixed-case title beside them. */
+.next-strip-tag span, .next-strip-code { text-box: trim-both cap alphabetic; }
+.next-strip-tag {
+  @apply inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em];
+  color: var(--wp-accent);
+}
+.next-strip-tag svg { @apply w-3.5 h-3.5; }
+.next-strip-code { @apply font-bold; color: var(--wp-accent); }
+.next-strip-name { @apply font-semibold text-brand-text truncate min-w-0 flex-1; }
+.next-strip-date { @apply text-muted hidden sm:inline; }
+.next-strip-when {
+  @apply text-[10px] font-bold px-2 py-0.5 rounded-full;
+  color: var(--wp-accent);
+  background: color-mix(in srgb, var(--wp-accent) 16%, transparent);
+}
+.next-strip-when.is-soon { @apply text-white; background: var(--wp-accent); }
+
 .wp-playbar-label { @apply flex items-center gap-2 text-xs text-muted min-w-0; }
 .wp-playbar-label b { @apply text-brand-text font-semibold; }
 .wp-playbar-actions { @apply flex items-center gap-2 ml-auto; }
@@ -894,11 +949,8 @@
 .wp-ghost-btn:not(:disabled):hover { border-color: var(--wp-ring); }
 
 /* ── Right rail cards ── */
+/* Scrolls with the page (owner: no sticky rail) */
 .wp-rail { @apply flex flex-col gap-4 min-w-0; }
-
-@media (min-width: 1024px) {
-  .wp-rail { @apply sticky; top: 96px; }
-}
 
 .wp-card {
   @apply rounded-2xl border border-brand-text/10 overflow-hidden;
@@ -922,6 +974,21 @@
 }
 
 .wp-card-body { @apply p-3; }
+
+/* ── Rail tabs (TV page: Episodes · Sources · Where to watch) ── */
+.wp-tabs { @apply flex gap-1 p-1.5 border-b border-brand-text/10; }
+.wp-tab {
+  @apply flex-1 inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[12.5px] font-semibold text-muted cursor-pointer whitespace-nowrap;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.wp-tab:hover { @apply text-brand-text bg-brand-text/5; }
+.wp-tab.is-active { color: var(--wp-accent); background: var(--wp-soft); }
+.wp-tab:focus-visible { outline: 2px solid var(--wp-accent); outline-offset: 1px; }
+.wp-tab-count {
+  @apply text-[10px] font-bold px-1.5 py-px rounded-full bg-brand-text/10 text-muted;
+}
+.wp-tab.is-active .wp-tab-count { color: var(--wp-accent); background: var(--wp-soft); }
+.provider-region-link { @apply font-semibold underline underline-offset-2; color: var(--wp-accent); }
 
 /* ── Source (server) chips ── */
 .wp-server-grid { @apply grid grid-cols-2 gap-2; }
@@ -1009,35 +1076,97 @@
 }
 .wp-ep-skeleton { @apply h-[66px] rounded-xl bg-brand-text/5 animate-pulse; }
 
-/* ── Detail block: poster + copy ── */
-/* .wp-rise animates transform, which makes this block its own stacking context —
-   so the playlist dropdown's own z-index can never lift it above the Cast /
-   Seasons sections that follow. Raising the whole block fixes it at the level
-   where the stacking context actually is. */
-.wp-detail {
-  @apply grid gap-6 mt-8 sm:mt-10;
+/* ── Title details (F6): poster + info card under the player, movie & TV ──
+   One framed card; info column sized to sit level with the poster. `td-` = TitleDetails.jsx.
+   z-index/position: .wp-rise animates transform, which makes this block its own stacking context,
+   so the playlist dropdown's own z-index can't lift it above the Cast / Seasons sections that
+   follow. Raising the whole block fixes it where the stacking context actually is. */
+.td {
+  @apply grid gap-5 p-4 sm:p-5 rounded-3xl border border-brand-text/10; /* spacing above = the stage grid gap */
   grid-template-columns: minmax(0, 1fr);
   position: relative;
   z-index: 30;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  backdrop-filter: blur(10px);
 }
-
-@media (min-width: 640px) {
-  .wp-detail { grid-template-columns: 160px minmax(0, 1fr); gap: 28px; }
-}
+@media (min-width: 640px) { .td { grid-template-columns: 170px minmax(0, 1fr); gap: 24px; } }
 @media (min-width: 1024px) {
-  .wp-detail { grid-template-columns: 210px minmax(0, 1fr); gap: 36px; }
+  .td { grid-template-columns: 240px minmax(0, 1fr); gap: 28px; grid-column: 1 / -1; grid-row: 2; }
 }
 
-.wp-poster {
-  @apply relative hidden sm:block rounded-2xl overflow-hidden border border-brand-text/10;
+.td-poster {
+  @apply relative hidden sm:block self-start rounded-2xl overflow-hidden border border-brand-text/10 bg-brand-text/5;
   aspect-ratio: 2 / 3;
-  box-shadow: 0 30px 60px -35px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 24px 48px -28px rgba(0, 0, 0, 0.8);
 }
-.wp-poster img {
-  @apply w-full h-full object-cover;
-  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+.td-poster img { @apply w-full h-full object-cover; }
+
+.td-info { @apply min-w-0 flex flex-col py-1; container: td-info / inline-size; }
+
+.td-kicker { @apply flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted min-w-0; }
+.td-type { color: var(--wp-accent); }
+.td-type + .td-genres::before { content: "•"; @apply mr-2 opacity-60; }
+.td-genres { @apply truncate normal-case tracking-normal text-xs font-medium; }
+
+/* Overrides the global centered h1 */
+.td-title {
+  @apply mt-2 text-[26px] sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-brand-text line-clamp-2;
+  line-height: 1.1;
+  text-align: left;
+  margin-inline: 0;
+  max-width: none;
 }
-.wp-poster:hover img { transform: scale(1.06); }
+.td-tagline { @apply mt-1.5 text-sm italic text-muted line-clamp-1; }
+
+.td-meta { @apply flex flex-wrap items-center gap-y-1 mt-3 text-sm text-muted; }
+.td-meta > * + *::before { content: "·"; @apply mx-2.5 opacity-60; }
+.td-meta-item { @apply text-brand-text/80; }
+.td-score { @apply inline-flex items-center gap-1 font-bold; }
+.td-score svg { @apply w-4 h-4; }
+.td-score.is-good { color: #16a34a; }
+.td-score.is-mixed { color: #d97706; }
+.td-score.is-poor { color: #dc2626; }
+.dark .td-score.is-good { color: #4ade80; }
+.dark .td-score.is-mixed { color: #fbbf24; }
+.dark .td-score.is-poor { color: #f87171; }
+.td-votes { @apply font-medium text-muted text-xs; }
+
+.td-actions { @apply flex flex-wrap items-center gap-2.5 mt-4 relative; }
+.td-play {
+  @apply inline-flex items-center gap-2 h-10 pl-4 pr-5 rounded-2xl text-sm font-bold text-white cursor-pointer;
+  background: var(--wp-accent);
+  box-shadow: 0 10px 24px -12px var(--wp-accent);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease;
+}
+.td-play:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.td-play svg { @apply w-4 h-4; }
+.td-actions-sep { @apply hidden w-px h-6 bg-brand-text/10 mx-0.5; }
+@container td-info (min-width: 500px) { .td-actions-sep { display: block; } }
+
+.td-overview-wrap { @apply mt-4; }
+.td-overview { @apply text-sm sm:text-[15px] leading-relaxed text-muted; max-width: 72ch; }
+.td-more { @apply mt-1 text-xs font-semibold cursor-pointer; color: var(--wp-accent); }
+.td-more:hover { text-decoration: underline; }
+
+/* Facts: label/value columns with a hairline above, not boxed tiles */
+.td-facts {
+  @apply grid gap-x-4 gap-y-3 mt-auto pt-4 border-t border-brand-text/10;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+}
+/* facts sit on the poster's bottom edge; keep at least this gap above them */
+.td-info > :nth-last-child(2) { margin-bottom: 1.25rem; }
+/* Facts layout follows the info column's own width (container query), so they never wrap unevenly:
+   wide = one row grouped from the left; medium = aligned columns of 3; narrow (phones) = 2 columns.
+   Must come after .td-facts. */
+@container td-info (min-width: 380px) {
+  .td-facts { grid-template-columns: repeat(3, max-content); column-gap: 36px; justify-content: start; }
+}
+@container td-info (min-width: 500px) {
+  .td-facts { display: flex; flex-wrap: nowrap; gap: 36px; }
+}
+.td-fact { @apply min-w-0; }
+.td-fact dt { @apply text-[10px] font-semibold uppercase tracking-[0.12em] text-muted; }
+.td-fact dd { @apply mt-1 text-sm font-semibold text-brand-text truncate; }
 
 .wp-info { @apply min-w-0; }
 
@@ -1049,33 +1178,6 @@
   margin-inline: 0;
   max-width: none;
 }
-
-.wp-tagline { @apply mt-2.5 text-sm sm:text-[15px] italic text-muted; }
-
-.wp-badges { @apply flex flex-wrap items-center gap-2 mt-4; }
-
-.wp-badge {
-  @apply inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-brand-text/10 bg-brand-text/5 text-brand-text;
-}
-
-.wp-badge-imdb {
-  @apply text-amber-600 dark:text-yellow-400 border-amber-500/25 dark:border-yellow-400/25;
-  background: color-mix(in srgb, #f59e0b 12%, transparent);
-}
-.wp-badge-imdb svg { @apply w-3.5 h-3.5; }
-
-.wp-badge-type {
-  color: var(--wp-accent);
-  background: var(--wp-soft);
-  border-color: var(--wp-ring);
-}
-
-.wp-genres { @apply flex flex-wrap gap-2 mt-3; }
-
-.wp-genre {
-  @apply text-xs px-3 py-1 rounded-full border border-brand-text/10 text-muted transition-all duration-200;
-}
-.wp-genre:hover { color: var(--wp-accent); border-color: var(--wp-ring); }
 
 .wp-overview {
   @apply mt-5 text-sm sm:text-[15px] leading-relaxed text-muted;
@@ -1216,7 +1318,6 @@
   .wp-live-dot,
   .wp-server.is-active .wp-server-dot { animation: none !important; }
   .wp-preview:hover .wp-preview-img,
-  .wp-poster:hover img { transform: none; }
 }
 
 /* ==========================================================================
@@ -1420,35 +1521,6 @@
 .provider-chip img { @apply w-full h-full object-cover; }
 
 /* ==========================================================================
-   RATING GAUGE
-   ========================================================================== */
-.rating-gauge { @apply inline-flex items-center gap-3; }
-
-.rating-gauge-ring { @apply relative grid place-items-center w-16 h-16 shrink-0; }
-.rating-gauge-ring svg { @apply w-full h-full; transform: rotate(-90deg); }
-
-.rating-gauge-track {
-  fill: none;
-  stroke: color-mix(in srgb, var(--brand-text) 12%, transparent);
-  stroke-width: 5;
-}
-
-.rating-gauge-value {
-  fill: none;
-  stroke-width: 5;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.rating-gauge.is-good .rating-gauge-value { stroke: #22c55e; }
-.rating-gauge.is-mixed .rating-gauge-value { stroke: #f59e0b; }
-.rating-gauge.is-poor .rating-gauge-value { stroke: #ef4444; }
-
-.rating-gauge-score { @apply absolute text-base font-bold text-brand-text; }
-.rating-gauge-label { @apply text-[11px] font-bold uppercase tracking-[0.14em] text-muted; }
-.rating-gauge-count { @apply text-sm font-semibold text-brand-text mt-0.5; }
-
-/* ==========================================================================
    REVIEWS
    ========================================================================== */
 .review-grid {
@@ -1499,30 +1571,31 @@
 @media (min-width: 640px) { .season-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .season-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
+/* Short horizontal card: small poster left, details right (owner: was a tall 2:3 poster card) */
 .season-card {
-  @apply flex flex-col text-left rounded-2xl overflow-hidden border border-brand-text/10 cursor-pointer;
+  @apply flex items-center gap-3 p-2 text-left rounded-xl overflow-hidden border border-brand-text/10 cursor-pointer;
   background: color-mix(in srgb, var(--surface) 65%, transparent);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.season-card:hover { transform: translateY(-3px); }
+.season-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 .season-card.is-active {
   border-color: var(--wp-ring, color-mix(in srgb, var(--accent) 40%, transparent));
   box-shadow: 0 12px 28px -16px var(--wp-ring, color-mix(in srgb, var(--accent) 40%, transparent));
 }
 
 .season-poster {
-  @apply relative block w-full overflow-hidden bg-brand-text/10 grid place-items-center;
+  @apply relative shrink-0 w-[52px] overflow-hidden rounded-lg bg-brand-text/10 grid place-items-center;
   aspect-ratio: 2 / 3;
 }
 .season-poster img { @apply w-full h-full object-cover; }
-.season-poster-fallback { @apply text-2xl font-bold text-muted; }
+.season-poster-fallback { @apply text-sm font-bold text-muted; }
 
 .season-badge {
-  @apply absolute left-2 top-2 text-[10px] font-bold px-2 py-0.5 rounded-md text-white;
+  @apply self-start text-[10px] font-bold px-1.5 py-px rounded-md text-white mb-1;
   background: var(--wp-accent, var(--accent));
 }
 
-.season-info { @apply block p-2.5; }
+.season-info { @apply flex flex-col min-w-0; }
 .season-name { @apply block text-[13px] font-semibold text-brand-text line-clamp-1; }
 .season-meta { @apply block text-[11px] text-muted mt-0.5; }
 

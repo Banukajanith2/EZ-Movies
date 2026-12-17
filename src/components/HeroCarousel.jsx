@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useAutoplayInView } from "../hooks/useAutoplayInView";
 import { titlePath } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
@@ -6,7 +7,8 @@ import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { useNavigate } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import TrailerButton from "./TrailerButton";
 import ImdbButton from "./ImdbButton";
 import TitleLogo from "./TitleLogo";
@@ -167,7 +169,8 @@ const HeroCarousel = () => {
   usePageReady(items.length > 0 || failed);
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const swiperRef = useRef(null);
+  // Autoplay only while the hero is on screen, and held while a playlist menu is open (P7)
+  const { viewRef, onSwiper, setHold } = useAutoplayInView();
 
   // Slides allowed to load their heavy parts: the visible one and its neighbours,
   // and every slide that has been near before (so nothing refetches) (P6)
@@ -178,8 +181,8 @@ const HeroCarousel = () => {
     setWarm((prev) => (near.every((i) => prev.has(i)) ? prev : new Set([...prev, ...near])));
   };
 
-  const pauseAutoplay = () => swiperRef.current?.autoplay.stop();
-  const resumeAutoplay = () => swiperRef.current?.autoplay.start();
+  const pauseAutoplay = () => setHold(true);
+  const resumeAutoplay = () => setHold(false);
 
 
   const handleWatch = (item) => {
@@ -191,12 +194,9 @@ const HeroCarousel = () => {
     const fetchHero = async () => {
       setFailed(false);
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/trending/all/week?language=en-US`,
-          { ...API_OPTIONS, signal: controller.signal }
-        );
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = await response.json();
+        const data = await tmdbJson(`${API_BASE_URL}/trending/all/week?language=en-US`, {
+          signal: controller.signal,
+        });
         if (controller.signal.aborted) return;
         const withBackdrop = (data.results || [])
           .filter(
@@ -258,7 +258,7 @@ const HeroCarousel = () => {
   }
 
   return (
-    <section className="hero-section">
+    <section className="hero-section" ref={viewRef}>
       <div className="relative">
         <Swiper
           modules={[Navigation, Pagination, Autoplay]}
@@ -274,7 +274,7 @@ const HeroCarousel = () => {
             nextEl: ".hero-nav-next",
             prevEl: ".hero-nav-prev",
           }}
-          onSwiper={(swiper) => { swiperRef.current = swiper; }}
+          onSwiper={onSwiper}
           onRealIndexChange={(swiper) => warmAround(swiper.realIndex, items.length)}
           style={{
             "--swiper-pagination-color": "#6366f1",

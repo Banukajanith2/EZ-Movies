@@ -1,62 +1,32 @@
-import { db } from "./config";
-import {
-  doc,
-  getDoc,
-  setDoc,
-  deleteDoc,
-  arrayUnion,
-  arrayRemove,
-  collection,
-  addDoc,
-  getDocs,
-  getDocsFromServer,
-  serverTimestamp,
-  query,
-  orderBy,
-  limit,
-} from "firebase/firestore";
+import { loadFirestore } from "./firestore";
+
+/*
+ * Plain async Firestore helpers (not a hook, despite the file name).
+ * Every helper loads the Firestore SDK on first use (P4), so importing this file is cheap.
+ */
 
 /**
- * MOVIE ACTIONS: Add or Remove TMDB IDs safely (Handles new accounts automatically)
+ * FAVORITES: TMDB id lists on the user doc. setDoc + merge works for brand-new users with no doc yet.
  */
-export const addMovieToFavorites = async (userId, movieId) => {
-  const userRef = doc(db, "users", userId);
-  
-  // Changing updateDoc to setDoc + { merge: true } is what fixes your error
-  await setDoc(userRef, {
-    favoriteMovies: arrayUnion(Number(movieId))
-  }, { merge: true });
+const updateFavorites = async (userId, field, id, add) => {
+  const { fs, db } = await loadFirestore();
+  await fs.setDoc(
+    fs.doc(db, "users", userId),
+    { [field]: (add ? fs.arrayUnion : fs.arrayRemove)(Number(id)) },
+    { merge: true }
+  );
 };
 
-export const removeMovieFromFavorites = async (userId, movieId) => {
-  const userRef = doc(db, "users", userId);
-  
-  await setDoc(userRef, {
-    favoriteMovies: arrayRemove(Number(movieId))
-  }, { merge: true });
-};
-
-/**
- * TV SHOW ACTIONS: Add or Remove TMDB IDs safely (Handles new accounts automatically)
- */
-export const addTvToFavorites = async (userId, tvId) => {
-  const userRef = doc(db, "users", userId);
-  await setDoc(userRef, {
-    favoriteTvShows: arrayUnion(Number(tvId))
-  }, { merge: true });
-};
-
-export const removeTvFromFavorites = async (userId, tvId) => {
-  const userRef = doc(db, "users", userId);
-  await setDoc(userRef, {
-    favoriteTvShows: arrayRemove(Number(tvId))
-  }, { merge: true });
-};
+export const addMovieToFavorites = (userId, movieId) => updateFavorites(userId, "favoriteMovies", movieId, true);
+export const removeMovieFromFavorites = (userId, movieId) => updateFavorites(userId, "favoriteMovies", movieId, false);
+export const addTvToFavorites = (userId, tvId) => updateFavorites(userId, "favoriteTvShows", tvId, true);
+export const removeTvFromFavorites = (userId, tvId) => updateFavorites(userId, "favoriteTvShows", tvId, false);
 
 // Read back just the favorite ID lists, used to seed recommendations when there's no watch history yet.
 export const getUserFavoriteIds = async (userId) => {
   try {
-    const snap = await getDoc(doc(db, "users", userId));
+    const { fs, db } = await loadFirestore();
+    const snap = await fs.getDoc(fs.doc(db, "users", userId));
     if (!snap.exists()) return { favoriteMovies: [], favoriteTvShows: [] };
     const data = snap.data();
     return {
@@ -87,17 +57,18 @@ const dedupeItems = (items) => {
 // Fetch all custom playlists created by a specific user
 export const getUserPlaylists = async (userId) => {
   try {
-    const playlistsRef = collection(db, "users", userId, "playlists");
+    const { fs, db } = await loadFirestore();
+    const playlistsRef = fs.collection(db, "users", userId, "playlists");
     // From the server, not the cache: offline, getDocs() quietly returns an empty cache
     // ("No playlists yet") instead of failing, so the user never learns why.
-    const snapshot = await getDocsFromServer(playlistsRef);
+    const snapshot = await fs.getDocsFromServer(playlistsRef);
     return snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
       const items = dedupeItems(data.items || []);
       if (items.length !== (data.items || []).length) {
         // Playlists saved before add-time dedupe can hold the same title twice: save the
         // cleaned list back (owner-approved B26 cleanup). Background, never throws.
-        setDoc(docSnap.ref, { items }, { merge: true }).catch((err) =>
+        fs.setDoc(docSnap.ref, { items }, { merge: true }).catch((err) =>
           console.error("Couldn't save de-duplicated playlist:", err)
         );
       }
@@ -109,14 +80,14 @@ export const getUserPlaylists = async (userId) => {
   }
 };
 
-// Create an entirely new playlist subcollection document and append its initial media object
+// Create a new playlist document holding its first item
 export const createPlaylistAndAddItem = async (userId, playlistName, item) => {
   try {
-    const playlistsRef = collection(db, "users", userId, "playlists");
-    await addDoc(playlistsRef, {
+    const { fs, db } = await loadFirestore();
+    await fs.addDoc(fs.collection(db, "users", userId, "playlists"), {
       name: playlistName,
-      createdAt: serverTimestamp(),
-      items: [item] // Expects format: { id, type, title, poster_path }
+      createdAt: fs.serverTimestamp(),
+      items: [item], // { id, type, title, poster_path, year, rating, language }
     });
   } catch (error) {
     console.error("Error creating playlist and adding item:", error);
@@ -124,19 +95,32 @@ export const createPlaylistAndAddItem = async (userId, playlistName, item) => {
   }
 };
 
-// Add a movie or TV show item to a specific playlist that already exists
+// Add a movie or TV show item to a playlist that already exists
 export const addItemToPlaylist = async (userId, playlistId, item) => {
   try {
-    const playlistDocRef = doc(db, "users", userId, "playlists", playlistId);
-
-    // Using setDoc + merge keeps document writing consistent across your codebase
-    await setDoc(playlistDocRef, {
-      items: arrayUnion(item)
-    }, { merge: true });
+    const { fs, db } = await loadFirestore();
+    await fs.setDoc(
+      fs.doc(db, "users", userId, "playlists", playlistId),
+      { items: fs.arrayUnion(item) },
+      { merge: true }
+    );
   } catch (error) {
     console.error("Error pushing item to existing playlist:", error);
     throw error;
   }
+};
+
+// Remove exactly this stored item object (arrayRemove matches the whole object)
+export const removeItemFromPlaylist = async (userId, playlistId, item) => {
+  const { fs, db } = await loadFirestore();
+  await fs.updateDoc(fs.doc(db, "users", userId, "playlists", playlistId), {
+    items: fs.arrayRemove(item),
+  });
+};
+
+export const deletePlaylist = async (userId, playlistId) => {
+  const { fs, db } = await loadFirestore();
+  await fs.deleteDoc(fs.doc(db, "users", userId, "playlists", playlistId));
 };
 
 /**
@@ -150,14 +134,15 @@ const MAX_CONTINUE_WATCHING_ENTRIES = 25;
 // Never throws — this is a background side-effect of pressing play.
 export const recordContinueWatching = async (userId, item) => {
   try {
-    const entriesRef = collection(db, "users", userId, "continueWatching");
-    const entryRef = doc(entriesRef, `${item.type}-${item.id}`);
-    await setDoc(entryRef, { ...item, updatedAt: serverTimestamp() }, { merge: true });
+    const { fs, db } = await loadFirestore();
+    const entriesRef = fs.collection(db, "users", userId, "continueWatching");
+    const entryRef = fs.doc(entriesRef, `${item.type}-${item.id}`);
+    await fs.setDoc(entryRef, { ...item, updatedAt: fs.serverTimestamp() }, { merge: true });
 
-    const snapshot = await getDocs(query(entriesRef, orderBy("updatedAt", "desc")));
+    const snapshot = await fs.getDocs(fs.query(entriesRef, fs.orderBy("updatedAt", "desc")));
     const staleDocs = snapshot.docs.slice(MAX_CONTINUE_WATCHING_ENTRIES);
     if (staleDocs.length) {
-      await Promise.all(staleDocs.map((docSnap) => deleteDoc(docSnap.ref)));
+      await Promise.all(staleDocs.map((docSnap) => fs.deleteDoc(docSnap.ref)));
     }
   } catch (error) {
     console.error("Error recording continue-watching entry:", error);
@@ -167,8 +152,9 @@ export const recordContinueWatching = async (userId, item) => {
 // Fetch the most recently watched titles, newest first.
 export const getContinueWatching = async (userId, max = 12) => {
   try {
-    const entriesRef = collection(db, "users", userId, "continueWatching");
-    const snapshot = await getDocs(query(entriesRef, orderBy("updatedAt", "desc"), limit(max)));
+    const { fs, db } = await loadFirestore();
+    const entriesRef = fs.collection(db, "users", userId, "continueWatching");
+    const snapshot = await fs.getDocs(fs.query(entriesRef, fs.orderBy("updatedAt", "desc"), fs.limit(max)));
     return snapshot.docs.map((docSnap) => docSnap.data());
   } catch (error) {
     console.error("Error fetching continue-watching list:", error);

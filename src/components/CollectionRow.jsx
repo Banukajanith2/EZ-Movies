@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { titlePath } from "../utils/slug";
 import { useNavigate } from "react-router-dom";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import { srcSet } from "../utils/tmdbImage";
 
 
@@ -24,28 +25,29 @@ const CollectionRow = ({ collection, currentMovieId }) => {
     setLoading(true);
     setParts([]);
 
+    const controller = new AbortController();
     const fetchCollection = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/collection/${collectionId}?language=en-US`,
-          API_OPTIONS
-        );
-        if (!response.ok) throw new Error("Failed to fetch collection");
-        const data = await response.json();
+        const data = await tmdbJson(`${API_BASE_URL}/collection/${collectionId}?language=en-US`, {
+          signal: controller.signal,
+        });
 
-        // Oldest first; undated entries (unreleased sequels) sort to the end
-        const ordered = (data.parts || []).sort((a, b) =>
+        // Oldest first; undated entries (unreleased sequels) sort to the end.
+        // Copy first: the cached response is shared (P5).
+        const ordered = [...(data.parts || [])].sort((a, b) =>
           (a.release_date || "9999").localeCompare(b.release_date || "9999")
         );
         setParts(ordered);
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching collection:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchCollection();
+    return () => controller.abort();
   }, [collectionId]);
 
   if (!collectionId) return null;

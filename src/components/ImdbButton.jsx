@@ -16,19 +16,22 @@ const ImdbButton = ({ id, mediaType = "movie" }) => {
         ? "tv" 
         : "movie";
 
+    const controller = new AbortController();
     const fetchExternalIds = async () => {
       try {
         const endpoint = `${API_BASE_URL}/${formattedMediaType}/${id}/external_ids`;
-        const data = await tmdbJson(endpoint); // prefetched on watch pages (P3)
+        const data = await tmdbJson(endpoint, { signal: controller.signal }); // prefetched on watch pages (P3)
         if (data.imdb_id) {
           setImdbId(data.imdb_id);
         }
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching IMDb ID:", error);
       }
     };
 
     fetchExternalIds();
+    return () => controller.abort();
   }, [id, mediaType]);
 
   if (!imdbId) return null;

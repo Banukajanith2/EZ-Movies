@@ -59,10 +59,11 @@ const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
 
     const formattedMediaType = mediaType?.toLowerCase() === "tv" ? "tv" : "movie";
 
+    const controller = new AbortController();
     const fetchCredits = async () => {
       try {
         // prefetched on watch pages (P3)
-        const data = await tmdbJson(`${API_BASE_URL}/${formattedMediaType}/${id}/credits?language=en-US`);
+        const data = await tmdbJson(`${API_BASE_URL}/${formattedMediaType}/${id}/credits?language=en-US`, { signal: controller.signal });
         setCast((data.cast || []).slice(0, 15));
 
         if (formattedMediaType === "movie") {
@@ -70,13 +71,15 @@ const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
           if (directorEntry) setDirector(directorEntry.name);
         }
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching cast & crew:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchCredits();
+    return () => controller.abort();
   }, [id, mediaType]);
 
   const directedOrCreatedBy = director || creators.join(", ");

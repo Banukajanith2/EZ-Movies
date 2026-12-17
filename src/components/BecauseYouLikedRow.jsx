@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { getContinueWatching, getUserFavoriteIds } from "../firebase/useFirestore";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import MediaSlider from "./MediaSlider.jsx";
 
 const SkeletonRow = ({ accentColor }) => (
@@ -56,11 +57,11 @@ const BecauseYouLikedRow = ({ mediaType }) => {
           const favIds = mediaType === "tv" ? favoriteTvShows : favoriteMovies;
           if (favIds.length) {
             id = favIds[favIds.length - 1];
-            const response = await fetch(`${API_BASE_URL}/${mediaType}/${id}?language=en-US`, API_OPTIONS);
-            if (response.ok) {
-              const data = await response.json();
+            try {
+              // Same URL as the Account favorites, so usually cached (P5)
+              const data = await tmdbJson(`${API_BASE_URL}/${mediaType}/${id}?language=en-US`);
               title = data.title || data.name;
-            }
+            } catch { /* no title: the row stays hidden */ }
           }
         }
 

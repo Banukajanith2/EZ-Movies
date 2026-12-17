@@ -2,7 +2,8 @@ import { useParams, useNavigate, Navigate } from "react-router-dom";
 import { titlePath, idFromSlug } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
 import { useEffect, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import { profileSrcSet, srcSet } from "../utils/tmdbImage";
 import { usePageMeta } from "../hooks/usePageMeta";
 
@@ -72,23 +73,26 @@ const PersonPage = () => {
     setBioExpanded(false);
     window.scrollTo({ top: 0 });
 
+    const controller = new AbortController();
     const fetchPerson = async () => {
       try {
-        const response = await fetch(
+        const data = await tmdbJson(
           `${API_BASE_URL}/person/${personId}?append_to_response=combined_credits&language=en-US`,
-          API_OPTIONS
+          { signal: controller.signal }
         );
-        if (!response.ok) throw new Error("Person fetch failed");
-        setPerson(await response.json());
+        setPerson(data);
       } catch (error) {
+        if (controller.signal.aborted) return;
         // Rendering <Navigate replace> below handles the redirect (see MoviePage)
         console.error("Error fetching person:", error);
       } finally {
-        setLoading(false);
+        // An aborted request (unmount, StrictMode re-run) must not end loading: that would redirect to 404
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchPerson();
+    return () => controller.abort();
   }, [personId]);
 
   if (loading) {

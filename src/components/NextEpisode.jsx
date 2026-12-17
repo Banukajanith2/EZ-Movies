@@ -37,7 +37,11 @@ const formatAirDate = (isoDate) => {
   });
 };
 
-const NextEpisode = ({ episode, onSelect }) => {
+/**
+ * variant="strip": a slim "Up next" row attached under the now-playing bar (TV page, F9);
+ * default: the old standalone card.
+ */
+const NextEpisode = ({ episode, onSelect, variant = "card" }) => {
   if (!episode?.air_date) return null;
 
   // TMDB's next_episode_to_air lags for a day or two after an episode drops.
@@ -47,6 +51,24 @@ const NextEpisode = ({ episode, onSelect }) => {
 
   const label = countdownLabel(episode.air_date);
   const isSoon = ["Airs today", "Airs tomorrow"].includes(label);
+  const select = () => onSelect?.(episode.season_number, episode.episode_number);
+
+  if (variant === "strip") {
+    return (
+      <button type="button" className="next-strip" onClick={select} title="Jump to this episode">
+        <span className="next-strip-tag">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />
+          </svg>
+          <span>Up next</span>
+        </span>
+        <span className="next-strip-code">S{episode.season_number} · E{episode.episode_number}</span>
+        <span className="next-strip-name">{episode.name || "Title to be announced"}</span>
+        <span className="next-strip-date">{formatAirDate(episode.air_date)}</span>
+        <span className={`next-strip-when ${isSoon ? "is-soon" : ""}`}>{label}</span>
+      </button>
+    );
+  }
 
   return (
     <div className="wp-card next-ep-card">
@@ -57,7 +79,7 @@ const NextEpisode = ({ episode, onSelect }) => {
 
       <button
         className="next-ep-body"
-        onClick={() => onSelect?.(episode.season_number, episode.episode_number)}
+        onClick={select}
         title="Jump to this episode"
       >
         <span className="next-ep-code">

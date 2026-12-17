@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useAutoplayInView } from "../hooks/useAutoplayInView";
 import { titlePath } from "../utils/slug";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
@@ -157,6 +158,16 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
 
   const accent = accentMap[accentColor] || accentMap.indigo;
 
+  // Autoplay only while the row is on screen (P7). App also passes a sectionRef of its own.
+  const { viewRef, onSwiper } = useAutoplayInView();
+  const setSectionEl = useCallback(
+    (el) => {
+      viewRef(el);
+      if (sectionRef) sectionRef.current = el;
+    },
+    [viewRef, sectionRef]
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     const fetchItems = async () => {
@@ -189,7 +200,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
   if (!loading && !failed && items.length === 0) return null;
 
   return (
-    <section className="media-slider-section" ref={sectionRef}>
+    <section className="media-slider-section" ref={setSectionEl}>
       <div className="media-slider-header">
         <div className="media-slider-title-row">
           <span className={`media-slider-dot ${accent.dot}`} />
@@ -238,6 +249,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
               768: { slidesPerView: 4, spaceBetween: 16 },
               1024: { slidesPerView: 5, spaceBetween: 18 },
             }}
+            onSwiper={onSwiper}
             className="w-full py-3"
           >
             {items.map((item) => (

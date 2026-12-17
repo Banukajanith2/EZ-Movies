@@ -86,19 +86,22 @@ const Reviews = ({ id, mediaType = "movie" }) => {
 
     const type = mediaType?.toLowerCase() === "tv" ? "tv" : "movie";
 
+    const controller = new AbortController();
     const fetchReviews = async () => {
       try {
         // prefetched on watch pages (P3)
-        const data = await tmdbJson(`${API_BASE_URL}/${type}/${id}/reviews?language=en-US&page=1`);
+        const data = await tmdbJson(`${API_BASE_URL}/${type}/${id}/reviews?language=en-US&page=1`, { signal: controller.signal });
         setReviews(data.results || []);
       } catch (error) {
+        if (controller.signal.aborted) return;
         console.error("Error fetching reviews:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
     fetchReviews();
+    return () => controller.abort();
   }, [id, mediaType]);
 
   if (loading) {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { usePageReady } from "../hooks/usePageReady";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import { parseYearRange, WATCH_REGION } from "../constants/filters";
 import Navbar from "../components/Navbar";
 import MediaCard from "../components/MediaCard";
@@ -131,18 +132,17 @@ const BrowsePage = ({ type }) => {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
-    const fetchGenres = async () => {
-      try {
-        const res = await fetch(`${API_BASE_URL}/genre/${type}/list?language=en-US`, API_OPTIONS);
-        const data = await res.json();
-        setGenres(data.genres || []);
-      } catch { /* silent */ }
-    };
-    fetchGenres();
+    const controller = new AbortController();
+    tmdbJson(`${API_BASE_URL}/genre/${type}/list?language=en-US`, { signal: controller.signal })
+      .then((data) => setGenres(data.genres || []))
+      .catch(() => { /* silent: the genre section just stays empty */ });
+    return () => controller.abort();
   }, [type]);
 
   useEffect(() => {
-    let cancelled = false; // ignore a slow response once newer filters are in
+    // Abort the request for the old filters: a slow response can't replace newer results
+    const controller = new AbortController();
+    const cancelled = () => controller.signal.aborted;
 
     const { noun } = CONFIG[type];
     const fetchItems = async () => {
@@ -151,23 +151,21 @@ const BrowsePage = ({ type }) => {
       window.scrollTo({ top: 0, behavior: "smooth" });
       try {
         const url = buildDiscoverUrl(type, { category, page, selectedGenres, selectedProviders, language, rating, yearRange });
-        const response = await fetch(url.toString(), API_OPTIONS);
-        if (!response.ok) throw new Error(`Failed to fetch ${noun}`);
-        const data = await response.json();
-        if (cancelled) return;
+        const data = await tmdbJson(url.toString(), { signal: controller.signal });
+        if (cancelled()) return;
         setItems(data.results || []);
         setTotalPages(data.total_pages || 1);
         if (!(data.results || []).length) setError(`No ${noun} match these filters.`);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled()) return;
         setError("Something went wrong. Please try again.");
         console.error(`Error fetching ${noun}:`, err);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled()) setLoading(false);
       }
     };
     fetchItems();
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [type, category, page, selectedGenres, selectedProviders, language, rating, yearRange]);
 
   const activeFilterCount =

@@ -32,11 +32,38 @@ export const seedAppended = (type, id, details) => {
   }
 };
 
-/** fetch + JSON for a TMDB URL, answered from the prefetched parts when possible. */
-export const tmdbJson = async (url, init = {}) => {
+/*
+ * P5: in-memory response cache. Every GET through tmdbJson is kept for CACHE_TTL, keyed by the
+ * full URL, so going Back, reopening a title, the genre lists, logos and the Account favorites
+ * don't hit TMDB again. Memory only: a reload starts empty. Oldest entries go first past MAX_CACHED.
+ * Treat returned objects as read-only (they are shared): copy before sorting or mutating.
+ */
+const CACHE_TTL = 15 * 60 * 1000;
+const MAX_CACHED = 300;
+const cache = new Map(); // url -> { time, data }
+
+/**
+ * fetch + JSON for a TMDB URL, answered from the prefetched parts or the cache when possible.
+ * Throws on a non-OK response (and with an AbortError when `signal` aborts).
+ */
+export const tmdbJson = async (url, { signal } = {}) => {
   const key = pathKey(url);
   if (store.has(key)) return store.get(key);
-  const response = await fetch(url, { ...API_OPTIONS, ...init });
+
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.time < CACHE_TTL) {
+    cache.delete(url); // re-insert: Map order doubles as "least recently used first"
+    cache.set(url, hit);
+    return hit.data;
+  }
+
+  const response = await fetch(url, { ...API_OPTIONS, signal });
   if (!response.ok) throw new Error(`TMDB ${response.status} for ${key}`);
-  return response.json();
+  const data = await response.json();
+  cache.set(url, { time: Date.now(), data });
+  if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);
+  return data;
 };
+
+/** True for the error a fetch throws when its AbortController aborts. */
+export const isAbort = (error) => error?.name === "AbortError";

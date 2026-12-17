@@ -14,10 +14,11 @@ import DefaultAvatar from "../components/DefaultAvatar";
 import { authErrorMessage } from "../utils/authErrors";
 
 // Firebase Modules
-import { db, auth } from "../firebase/config"; 
-import { doc, onSnapshot } from "firebase/firestore";
+import { auth } from "../firebase/config";
 import { updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential } from "firebase/auth";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson, isAbort } from "../utils/tmdbFetch";
+import { useFavorites } from "../context/FavoritesContext";
 
 // Import playlist retrieval service
 import { getUserPlaylists } from "../firebase/useFirestore";
@@ -33,9 +34,6 @@ const Account = () => {
   const [favoriteMovies, setFavoriteMovies] = useState([]);
   const [favoriteTvShows, setFavoriteTvShows] = useState([]);
   const [playlists, setPlaylists] = useState([]); 
-  const [loadingMedia, setLoadingMedia] = useState(true);
-  // The intro splash waits for this (P1)
-  usePageReady(!loadingMedia);
 
   // --- Playlist Detail Panel Selection State ---
   // Stored by id and looked up in `playlists`, so edits made inside the open
@@ -64,61 +62,51 @@ const Account = () => {
   const playlistsRef = useRef(null);
   const settingsRef = useRef(null);
 
-  // ── CORE BACKEND FETCH HOOK ──────────────────────────────────────────────
+  // ── FAVORITES + PLAYLISTS ─────────────────────────────────────────────────
+  // Favorite ids come from the app-wide listener (P2). Each title's details go through
+  // tmdbJson's cache (P5), so a ♥ change only fetches titles not seen yet (P8).
+  const { ready: favoritesReady, movieIds, tvIds } = useFavorites();
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
+  const [playlistsLoaded, setPlaylistsLoaded] = useState(false);
+  const loadingMedia = !currentUser ? false : !(favoritesLoaded && playlistsLoaded);
+  // The intro splash waits for this (P1)
+  usePageReady(!loadingMedia);
+
   useEffect(() => {
-    if (!currentUser) {
-      setFavoriteMovies([]);
-      setFavoriteTvShows([]);
-      setPlaylists([]); 
-      setLoadingMedia(false);
-      return;
-    }
+    if (!currentUser || !favoritesReady) return;
+    const controller = new AbortController();
+    const details = (type, id) =>
+      tmdbJson(`${API_BASE_URL}/${type}/${id}?language=en-US`, { signal: controller.signal })
+        .catch((error) => {
+          if (isAbort(error)) throw error;
+          console.error(`Couldn't load ${type} ${id} for favorites:`, error);
+          return null; // skip a title TMDB no longer has
+        });
 
-    setLoadingMedia(true);
-    const userRef = doc(db, "users", currentUser.uid);
+    Promise.all([
+      Promise.all([...movieIds].map((id) => details("movie", id))),
+      Promise.all([...tvIds].map((id) => details("tv", id))),
+    ])
+      .then(([movies, shows]) => {
+        setFavoriteMovies(movies.filter(Boolean));
+        setFavoriteTvShows(shows.filter(Boolean));
+        setFavoritesLoaded(true);
+      })
+      .catch((error) => {
+        if (!isAbort(error)) console.error("Error loading favorites:", error);
+      });
+    return () => controller.abort();
+  }, [currentUser, favoritesReady, movieIds, tvIds]);
 
-    const unsubscribe = onSnapshot(userRef, async (docSnap) => {
-      try {
-        const playlistsPromise = getUserPlaylists(currentUser.uid);
-
-        let resolvedMovies = [];
-        let resolvedTv = [];
-
-        if (docSnap.exists()) {
-          const userData = docSnap.data();
-          const movieIds = userData.favoriteMovies || [];
-          const tvIds = userData.favoriteTvShows || [];
-
-          const moviePromises = movieIds.map(async (id) => {
-            const res = await fetch(`${API_BASE_URL}/movie/${id}?language=en-US`, API_OPTIONS);
-            return res.ok ? res.json() : null;
-          });
-
-          const tvPromises = tvIds.map(async (id) => {
-            const res = await fetch(`${API_BASE_URL}/tv/${id}?language=en-US`, API_OPTIONS);
-            return res.ok ? res.json() : null;
-          });
-
-          resolvedMovies = await Promise.all(moviePromises);
-          resolvedTv = await Promise.all(tvPromises);
-        }
-
-        const dbPlaylists = await playlistsPromise;
-
-        setFavoriteMovies(resolvedMovies.filter(item => item !== null));
-        setFavoriteTvShows(resolvedTv.filter(item => item !== null));
-        setPlaylists(dbPlaylists || []);
-      } catch (error) {
-        console.error("Error fetching TMDB detailed payloads or playlists for account dashboard:", error);
-      } finally {
-        setLoadingMedia(false);
-      }
-    }, (error) => {
-      console.error("Firestore user profile document read error:", error);
-      setLoadingMedia(false);
-    });
-
-    return () => unsubscribe();
+  // Playlists load once; edits made on this page update `playlists` directly
+  useEffect(() => {
+    if (!currentUser) return;
+    let cancelled = false;
+    getUserPlaylists(currentUser.uid)
+      .then((list) => { if (!cancelled) setPlaylists(list); })
+      .catch((error) => console.error("Error loading playlists:", error))
+      .finally(() => { if (!cancelled) setPlaylistsLoaded(true); });
+    return () => { cancelled = true; };
   }, [currentUser]);
 
   // Sync username input state field with Auth value on mount

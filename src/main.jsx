@@ -8,6 +8,7 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 import KeyedBySlug from './components/KeyedBySlug.jsx';
 import { AuthProvider } from './context/AuthContext.jsx'; // 1. Imported the AuthProvider
 import { ToastProvider } from './context/ToastContext.jsx';
+import { FavoritesProvider } from './context/FavoritesContext.jsx';
 import './index.css';
 
 const MoviePage  = lazy(() => import('./pages/MoviePage.jsx'));
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')).render(
   <ErrorBoundary>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider> {/* 2. Wrapped the app inside the Auth Context */}
+        <FavoritesProvider>
         <ToastProvider>
           <PageLoad>
             {/* Without a fallback, navigating to any lazy route renders nothing
@@ -46,6 +48,7 @@ createRoot(document.getElementById('root')).render(
             </Suspense>
           </PageLoad>
         </ToastProvider>
+        </FavoritesProvider>
       </AuthProvider>
     </BrowserRouter>
   </ErrorBoundary>

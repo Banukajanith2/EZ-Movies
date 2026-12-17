@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
+import { useFavorites } from "../context/FavoritesContext";
 import { useToast } from "../context/ToastContext";
 import {
   addMovieToFavorites,
@@ -36,7 +35,6 @@ export function useMediaActions(item, { onOpen, onClose } = {}) {
   const id = item ? Number(item.id) : null;
   const isMovie = item?.type === "movie";
 
-  const [isFavorite, setIsFavorite] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [playlists, setPlaylists] = useState([]);
   const [loadingPlaylists, setLoadingPlaylists] = useState(false);
@@ -44,22 +42,9 @@ export function useMediaActions(item, { onOpen, onClose } = {}) {
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Live favorite state. Firestore shares one listener per document across all of these.
-  useEffect(() => {
-    if (!uid || id == null) {
-      setIsFavorite(false);
-      return;
-    }
-    const field = isMovie ? "favoriteMovies" : "favoriteTvShows";
-    return onSnapshot(
-      doc(db, "users", uid),
-      (snap) => setIsFavorite((snap.data()?.[field] || []).includes(id)),
-      (error) => {
-        console.error("Favorites listener error:", error);
-        setIsFavorite(false);
-      }
-    );
-  }, [uid, id, isMovie]);
+  // Live favorite state from the app-wide listener (P2)
+  const favorites = useFavorites();
+  const isFavorite = id != null && favorites.isFavorite(item.type, id);
 
   const stop = (e) => e?.stopPropagation?.();
 

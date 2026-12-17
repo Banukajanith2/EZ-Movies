@@ -3,25 +3,23 @@ import { idFromSlug } from "../utils/slug";
 import { SERVERS } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
-import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
+import { CreatePlaylistModal } from "../components/AddToPlaylist";
+import TitleDetails from "../components/TitleDetails";
+import RailTabs from "../components/RailTabs";
 import { useEffect, useRef, useState } from "react";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
-import { APPEND_QUERY, seedAppended } from "../utils/tmdbFetch";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { APPEND_QUERY, seedAppended, tmdbJson } from "../utils/tmdbFetch";
 import { useAuth } from "../context/AuthContext";
 
 import { recordContinueWatching } from "../firebase/useFirestore";
 
 import Spinner from "../components/Spinner";
 import Navbar from "../components/Navbar";
-import TrailerButton from "../components/TrailerButton";
-import ImdbButton from "../components/ImdbButton";
-import ShareButton from "../components/ShareButton";
 import CastCrew from "../components/CastCrew";
 import MediaSlider from "../components/MediaSlider.jsx";
 import Footer from "../components/Footer";
 import BackToTop from "../components/BackToTop";
 import WatchProviders from "../components/WatchProviders";
-import RatingGauge from "../components/RatingGauge";
 import Reviews from "../components/Reviews";
 import ShortcutsHelp from "../components/ShortcutsHelp";
 import TitleLogo from "../components/TitleLogo";
@@ -63,6 +61,7 @@ const MoviePage = () => {
   const [showPlayer, setShowPlayer] = useState(false);
 
   // Server Selection
+  const [railTab, setRailTab] = useState("sources"); // right panel tab
   const [activeServer, setActiveServer] = useState(0);
   // Bumped to force-remount the iframe when the user asks for a reload
   const [reloadKey, setReloadKey] = useState(0);
@@ -119,23 +118,25 @@ const MoviePage = () => {
   // 1. Fetch Movie Details
   useEffect(() => {
     if (!movieId) return;
+    const controller = new AbortController();
     const fetchMovieDetails = async () => {
       try {
         // One request for the details and everything the page's sections need (P3)
-        const response = await fetch(`${API_BASE_URL}/movie/${movieId}?${APPEND_QUERY}`, API_OPTIONS);
-        if (!response.ok) throw new Error("Movie fetch failed");
-        const data = await response.json();
+        const data = await tmdbJson(`${API_BASE_URL}/movie/${movieId}?${APPEND_QUERY}`, { signal: controller.signal });
         seedAppended("movie", data.id, data);
         setMovie(data);
       } catch (error) {
+        if (controller.signal.aborted) return;
         // Rendering <Navigate replace> below handles the redirect, so the bad URL
         // is replaced in history and Back doesn't bounce into the 404 again.
         console.error("Error fetching movie details:", error);
       } finally {
-        setPageLoading(false);
+        // An aborted request (unmount, StrictMode re-run) must not end loading: that would redirect to 404
+        if (!controller.signal.aborted) setPageLoading(false);
       }
     };
     fetchMovieDetails();
+    return () => controller.abort();
   }, [movieId]);
 
 
@@ -171,9 +172,7 @@ const MoviePage = () => {
 
   // Data processing for standard uniform payload structure
   const year = movie.release_date ? movie.release_date.split("-")[0] : null;
-  const lang = movie.original_language === "en" ? "EN" : movie.original_language?.toUpperCase();
   const runtime = formatRuntime(movie.runtime);
-  const rating = movie.vote_average ? movie.vote_average.toFixed(1) : null;
   const spokenLanguage =
     movie.original_language === "en"
       ? "English"
@@ -192,11 +191,11 @@ const MoviePage = () => {
     : backdropUrl;
 
 
+  // Fact list in the details block (year, runtime and language are in its metadata line;
+  // the director is in Cast & Crew, so it isn't repeated here)
   const detailRows = [
-    { key: "Status", value: movie.status },
     { key: "Released", value: movie.release_date },
-    { key: "Runtime", value: runtime },
-    { key: "Language", value: spokenLanguage },
+    { key: "Status", value: movie.status },
     { key: "Budget", value: formatMoney(movie.budget) },
     { key: "Revenue", value: formatMoney(movie.revenue) },
   ].filter((row) => row.value);
@@ -206,6 +205,12 @@ const MoviePage = () => {
     if (currentUser) {
       recordContinueWatching(currentUser.uid, currentItemPayload);
     }
+  };
+
+  // "Play" in the details block: start the player and bring it into view
+  const startFromDetails = () => {
+    handlePlayClick();
+    playerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const handleServerChange = (index) => {
@@ -248,7 +253,7 @@ const MoviePage = () => {
 
       <Navbar />
 
-      <div className="wp-shell">
+      <div className="wp-shell wp-shell-wide">
 
         {/* ── Top bar ── */}
         <div className="wp-topbar wp-rise" style={{ "--d": "0s" }}>
@@ -387,139 +392,57 @@ const MoviePage = () => {
           {/* ── Rail ── */}
           <aside className="wp-rail wp-rise" style={{ "--d": "0.12s" }}>
 
-            {/* Sources */}
+            {/* Sources · Where to watch, as tabs (same as the TV page) */}
             <div className="wp-card">
-              <div className="wp-card-head">
-                <span className="wp-card-title">Sources</span>
-                <span className="wp-card-count">{SERVERS.length}</span>
-              </div>
-              <div className="wp-card-body">
-                <div className="wp-server-grid">
-                  {SERVERS.map((server, index) => (
-                    <button
-                      key={server.label}
-                      onClick={() => handleServerChange(index)}
-                      className={`wp-server ${activeServer === index ? "is-active" : ""}`}
-                      aria-pressed={activeServer === index}
-                    >
-                      <span className="wp-server-dot" />
-                      <span className="wp-server-label">{server.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="wp-hint">
-                  Playback stuttering or blank? Switch to another source — availability varies by title.
-                </p>
+              <RailTabs
+                label="Sources and where to watch"
+                active={railTab}
+                onChange={setRailTab}
+                tabs={[
+                  { id: "sources", label: "Sources", count: SERVERS.length },
+                  { id: "watch", label: "Where to watch" },
+                ]}
+              />
+
+              <div className="wp-card-body wp-rail-panel" role="tabpanel" id="rail-tab-panel" aria-labelledby={`rail-tab-${railTab}`}>
+                {railTab === "sources" && (
+                  <>
+                    <div className="wp-server-grid">
+                      {SERVERS.map((server, index) => (
+                        <button
+                          key={server.label}
+                          onClick={() => handleServerChange(index)}
+                          className={`wp-server ${activeServer === index ? "is-active" : ""}`}
+                          aria-pressed={activeServer === index}
+                        >
+                          <span className="wp-server-dot" />
+                          <span className="wp-server-label">{server.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="wp-hint">
+                      Playback stuttering or blank? Switch to another source — availability varies by title.
+                    </p>
+                  </>
+                )}
+
+                {railTab === "watch" && <WatchProviders id={movie.id} mediaType="movie" bare />}
               </div>
             </div>
 
-            {/* Legal streaming availability */}
-            <WatchProviders id={movie.id} mediaType="movie" />
-
-            {/* Quick facts */}
-            {detailRows.length > 0 && (
-              <div className="wp-card">
-                <div className="wp-card-head">
-                  <span className="wp-card-title">Details</span>
-                </div>
-                <div className="wp-card-body pt-1">
-                  {detailRows.map((row) => (
-                    <div className="wp-meta-row" key={row.key}>
-                      <span className="wp-meta-k">{row.key}</span>
-                      <span className="wp-meta-v">{row.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </aside>
 
           {/* ── Poster + info — sits under the player so the tall rail has a partner column ── */}
-        <section className="wp-detail wp-rise" style={{ "--d": "0.18s" }}>
-          <div className="wp-poster">
-            <img
-              src={movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : placeholder}
-              srcSet={srcSet(movie.poster_path)}
-              sizes="(min-width: 1024px) 210px, 160px"
-              alt={movie.title}
-            />
-          </div>
-
-          <div className="wp-info">
-            <h1 className="wp-title">{movie.title}</h1>
-            {movie.tagline && <p className="wp-tagline">“{movie.tagline}”</p>}
-
-            <div className="wp-badges">
-              <span className="wp-badge wp-badge-type">Movie</span>
-              {year && <span className="wp-badge">{year}</span>}
-              {runtime && <span className="wp-badge">{runtime}</span>}
-              {rating && (
-                <span className="wp-badge wp-badge-imdb">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                    <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clipRule="evenodd" />
-                  </svg>
-                  {rating}
-                </span>
-              )}
-              {lang && <span className="wp-badge">{lang}</span>}
-            </div>
-
-            {movie.genres?.length > 0 && (
-              <div className="wp-genres">
-                {movie.genres.map((genre) => (
-                  <span className="wp-genre" key={genre.id}>{genre.name}</span>
-                ))}
-              </div>
-            )}
-
-            {movie.overview && <p className="wp-overview">{movie.overview}</p>}
-
-            <div className="mt-6">
-              <RatingGauge value={movie.vote_average} count={movie.vote_count} />
-            </div>
-
-            {/* Action Bar */}
-            <div className="wp-actions">
-              <TrailerButton id={movie.id} mediaType="movie" />
-              <ImdbButton id={movie.id} mediaType="movie" />
-
-              <button
-                onClick={actions.toggleFavorite}
-                className={`ui-icon-btn ${actions.isFavorite ? "is-fav" : ""}`}
-                aria-label="Favorite Movie"
-                title={actions.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill={actions.isFavorite ? "currentColor" : "none"}
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
-                </svg>
-              </button>
-
-              {/* Playlist button + dropdown anchor */}
-              <div className="relative flex items-center justify-center">
-                <button
-                  onClick={actions.toggleMenu}
-                  className={`ui-icon-btn ${actions.menuOpen ? "is-open" : ""}`}
-                  aria-label="Add to Playlist"
-                  title="Add to Playlist"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                </button>
-
-                <PlaylistMenu actions={actions} className="left-0 top-12" />
-              </div>
-
-              <ShareButton className="ui-icon-btn" />
-            </div>
-          </div>
-          </section>
+        <TitleDetails
+          type="movie"
+          item={movie}
+          title={movie.title}
+          meta={[year, runtime, spokenLanguage]}
+          facts={detailRows}
+          actions={actions}
+          onPlay={startFromDetails}
+          playing={showPlayer}
+        />
         </div>
 
         <div className="wp-rise" style={{ "--d": "0.24s" }}>

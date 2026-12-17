@@ -51,29 +51,28 @@ export const useTitleLogo = (id, mediaType = "movie") => {
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
 
     const fetchLogo = async () => {
       try {
         // prefetched on watch pages (P3)
-        const data = await tmdbJson(`${API_BASE_URL}/${type}/${id}/images?include_image_language=en,null`);
+        const data = await tmdbJson(`${API_BASE_URL}/${type}/${id}/images?include_image_language=en,null`, { signal: controller.signal });
         const best = pickLogo(data.logos);
         const result = best
           ? { url: buildUrl(best.file_path), aspectRatio: best.aspect_ratio }
           : null;
 
         cache.set(key, result);
-        if (!cancelled) setLogo(result);
+        if (!controller.signal.aborted) setLogo(result);
       } catch (error) {
+        if (controller.signal.aborted) return; // not a failure: don't cache "no logo"
         console.error("Error fetching title logo:", error);
         cache.set(key, null);
       }
     };
 
     fetchLogo();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [id, type, key]);
 
   return logo;

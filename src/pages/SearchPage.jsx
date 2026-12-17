@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { usePageReady } from "../hooks/usePageReady";
 import { useSearchParams } from "react-router-dom";
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import Navbar from "../components/Navbar";
 import MovieCard from "../components/MovieCard";
 import TvCard from "../components/TvCard";
@@ -122,14 +123,11 @@ const SearchPage = () => {
 
   /* Genre list for the selected media type */
   useEffect(() => {
-    const fetchGenres = async () => {
-      try {
-        const res  = await fetch(`${API_BASE_URL}/genre/${mediaType}/list?language=en-US`, API_OPTIONS);
-        const data = await res.json();
-        setGenres(data.genres || []);
-      } catch { /* silent */ }
-    };
-    fetchGenres();
+    const controller = new AbortController();
+    tmdbJson(`${API_BASE_URL}/genre/${mediaType}/list?language=en-US`, { signal: controller.signal })
+      .then((data) => setGenres(data.genres || []))
+      .catch(() => { /* silent */ });
+    return () => controller.abort();
   }, [mediaType]);
 
   /* Single fetch effect, driven by the URL */
@@ -141,7 +139,9 @@ const SearchPage = () => {
 
     const { query: q, mediaType: mt, selectedGenre: sg, rating: rt,
             yearRange: yr, language: lg, sortBy: sb, page: pg } = parseParams(new URLSearchParams(paramsKey));
-    let cancelled = false; // ignore a slow response once a newer search has started
+    // Abort the older search: a slow response can't replace newer results
+    const controller = new AbortController();
+    const cancelled = () => controller.signal.aborted;
 
     const run = async () => {
       setLoading(true);
@@ -176,10 +176,8 @@ const SearchPage = () => {
           }
         }
 
-        const res  = await fetch(url.toString(), API_OPTIONS);
-        if (!res.ok) throw new Error("Fetch failed");
-        const data = await res.json();
-        if (cancelled) return;
+        const data = await tmdbJson(url.toString(), { signal: controller.signal });
+        if (cancelled()) return;
 
         const tagged = (data.results || []).map(item => ({ ...item, media_type: mt }));
         setResults(tagged);
@@ -187,16 +185,16 @@ const SearchPage = () => {
         setTotalResults(data.total_results || 0);
         if (!tagged.length) setError("No results found. Try adjusting your filters.");
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled()) return;
         setError("Something went wrong. Please try again.");
         console.error(err);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled()) setLoading(false);
       }
     };
 
     run();
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [paramsKey]);
 
   // A new search is its own history entry, so Back returns to the previous search

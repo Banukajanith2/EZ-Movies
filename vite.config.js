@@ -12,6 +12,8 @@ export default defineConfig({
         // Vendor code changes rarely: separate chunks stay cached across deploys (P4)
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
+          // Firestore is loaded on demand (src/firebase/firestore.js); keep it out of the eager chunk (P4)
+          if (/[\\/]@?firebase[\\/](firestore|webchannel-wrapper)[\\/]/.test(id)) return "firestore";
           if (id.includes("firebase")) return "firebase";
           if (id.includes("swiper")) return "swiper";
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return "react";

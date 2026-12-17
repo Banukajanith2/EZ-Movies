@@ -2,7 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDebounce } from "../hooks/useDebounce";
 import { useAuth } from "../context/AuthContext"; 
-import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 import MovieCard from "./MovieCard";
 import TvCard from "./TvCard";
 
@@ -68,12 +69,10 @@ const Navbar = () => {
       setIsLoading(true);
       setErrorMessage("");
       try {
-        const response = await fetch(
+        const data = await tmdbJson(
           `${API_BASE_URL}/search/multi?query=${encodeURIComponent(debouncedSearchTerm)}&language=en-US`,
-          { ...API_OPTIONS, signal: controller.signal }
+          { signal: controller.signal }
         );
-        if (!response.ok) throw new Error(`Search failed: ${response.status}`);
-        const data = await response.json();
         if (controller.signal.aborted) return;
         const filtered = (data.results || []).filter(
           (item) => item.media_type === "movie" || item.media_type === "tv"
