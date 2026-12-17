@@ -1,20 +1,11 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { useMediaActions } from "../hooks/useMediaActions";
+import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
-import { db } from "../firebase/config";
-import { doc, onSnapshot } from "firebase/firestore";
 
-import {
-  addMovieToFavorites,
-  removeMovieFromFavorites,
-  getUserPlaylists,
-  createPlaylistAndAddItem,
-  addItemToPlaylist,
-  recordContinueWatching,
-} from "../firebase/useFirestore";
+import { recordContinueWatching } from "../firebase/useFirestore";
 
 import Spinner from "../components/Spinner";
 import Navbar from "../components/Navbar";
@@ -124,7 +115,6 @@ const MoviePage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { showToast } = useToast();
 
   // Movie Details States
   const [movie, setMovie] = useState(null);
@@ -152,12 +142,6 @@ const MoviePage = () => {
   });
 
   // Firestore Syncing & UI States
-  const [isFavorite, setIsFavorite] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [playlists, setPlaylists] = useState([]);
-  const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(false);
 
   const movieId = slug?.split("-").pop();
 
@@ -211,36 +195,27 @@ const MoviePage = () => {
     fetchMovieDetails();
   }, [movieId]);
 
-  // 2. Real-time active favorite tracking
-  useEffect(() => {
-    if (!currentUser || !movie?.id) {
-      setIsFavorite(false);
-      return;
-    }
-
-    const userRef = doc(db, "users", currentUser.uid);
-
-    const unsubscribe = onSnapshot(userRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const userData = docSnap.data();
-        const favs = userData.favoriteMovies || [];
-        setIsFavorite(favs.includes(Number(movie.id)));
-      } else {
-        setIsFavorite(false);
-      }
-    }, (error) => {
-      console.error("Snapshot error:", error);
-      setIsFavorite(false);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser, movie?.id]);
 
   // The route remounts this page per slug (see KeyedBySlug in main.jsx), so all
   // state starts fresh for each movie; only the scroll position needs resetting.
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [movieId]);
+
+  // Stored shape for favorites / playlists / continue-watching (null until loaded).
+  // Built before the early returns because useMediaActions is a hook.
+  const currentItemPayload = movie
+    ? {
+        id: Number(movie.id),
+        type: "movie",
+        title: movie.title,
+        poster_path: movie.poster_path,
+        year: movie.release_date?.split("-")[0] || null,
+        rating: Number(movie.vote_average) || 0,
+        language: movie.original_language === "en" ? "EN" : movie.original_language?.toUpperCase() || null,
+      }
+    : null;
+  const actions = useMediaActions(currentItemPayload);
 
   if (pageloading)
     return (
@@ -273,15 +248,6 @@ const MoviePage = () => {
     ? `https://image.tmdb.org/t/p/w780${movie.backdrop_path}`
     : backdropUrl;
 
-  const currentItemPayload = {
-    id: Number(movie.id),
-    type: "movie",
-    title: movie.title,
-    poster_path: movie.poster_path,
-    year: year,
-    rating: Number(movie.vote_average),
-    language: lang
-  };
 
   const detailRows = [
     { key: "Status", value: movie.status },
@@ -291,72 +257,6 @@ const MoviePage = () => {
     { key: "Budget", value: formatMoney(movie.budget) },
     { key: "Revenue", value: formatMoney(movie.revenue) },
   ].filter((row) => row.value);
-
-  // ── Action Handlers ──
-  const handleFavoriteClick = async () => {
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
-    try {
-      if (isFavorite) {
-        await removeMovieFromFavorites(currentUser.uid, movie.id);
-      } else {
-        await addMovieToFavorites(currentUser.uid, movie.id);
-      }
-    } catch (error) {
-      console.error("Error toggling favorite movie state:", error);
-    }
-  };
-
-  const handlePlaylistButtonClick = async () => {
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
-    if (isDropdownOpen) {
-      setIsDropdownOpen(false);
-      return;
-    }
-    setIsDropdownOpen(true);
-    setIsLoadingPlaylists(true);
-    try {
-      const userLists = await getUserPlaylists(currentUser.uid);
-      setPlaylists(userLists);
-    } catch (err) {
-      console.error("Failed to load user playlists", err);
-    } finally {
-      setIsLoadingPlaylists(false);
-    }
-  };
-
-  const handleSelectExistingPlaylist = async (playlistId) => {
-    try {
-      await addItemToPlaylist(currentUser.uid, playlistId, currentItemPayload);
-      setIsDropdownOpen(false);
-      showToast("Added to playlist!");
-    } catch (error) {
-      console.error("Error saving to playlist", error);
-    }
-  };
-
-  const handleOpenCreateModal = () => {
-    setIsDropdownOpen(false);
-    setIsModalOpen(true);
-  };
-
-  const handleCreatePlaylistSubmit = async (e) => {
-    e.preventDefault();
-    if (!newPlaylistName.trim()) return;
-    try {
-      await createPlaylistAndAddItem(currentUser.uid, newPlaylistName.trim(), currentItemPayload);
-      setNewPlaylistName("");
-      setIsModalOpen(false);
-      showToast("Playlist created and movie added!");
-    } catch (error) {
-      console.error("Error creating new playlist", error);
-    }
-  };
 
   const handlePlayClick = () => {
     setShowPlayer(true);
@@ -641,15 +541,15 @@ const MoviePage = () => {
               <ImdbButton id={movie.id} mediaType="movie" />
 
               <button
-                onClick={handleFavoriteClick}
-                className={`ui-icon-btn ${isFavorite ? "is-fav" : ""}`}
+                onClick={actions.toggleFavorite}
+                className={`ui-icon-btn ${actions.isFavorite ? "is-fav" : ""}`}
                 aria-label="Favorite Movie"
-                title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+                title={actions.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
-                  fill={isFavorite ? "currentColor" : "none"}
+                  fill={actions.isFavorite ? "currentColor" : "none"}
                   stroke="currentColor"
                   strokeWidth={2}
                 >
@@ -660,8 +560,8 @@ const MoviePage = () => {
               {/* Playlist button + dropdown anchor */}
               <div className="relative flex items-center justify-center">
                 <button
-                  onClick={handlePlaylistButtonClick}
-                  className={`ui-icon-btn ${isDropdownOpen ? "is-open" : ""}`}
+                  onClick={actions.toggleMenu}
+                  className={`ui-icon-btn ${actions.menuOpen ? "is-open" : ""}`}
                   aria-label="Add to Playlist"
                   title="Add to Playlist"
                 >
@@ -670,40 +570,7 @@ const MoviePage = () => {
                   </svg>
                 </button>
 
-                {isDropdownOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)} />
-
-                    <div className="ui-menu absolute left-0 top-12">
-                      <button onClick={handleOpenCreateModal} className="ui-menu-new">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        Make a new playlist
-                      </button>
-
-                      {playlists.length > 0 && <div className="ui-menu-divider" />}
-
-                      <div className="ui-menu-scroll">
-                        {isLoadingPlaylists ? (
-                          <p className="ui-menu-empty">Loading lists...</p>
-                        ) : playlists.length === 0 ? (
-                          <p className="ui-menu-empty">No playlists available</p>
-                        ) : (
-                          playlists.map((list) => (
-                            <button
-                              key={list.id}
-                              onClick={() => handleSelectExistingPlaylist(list.id)}
-                              className="ui-menu-item"
-                            >
-                              {list.name}
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
+                <PlaylistMenu actions={actions} className="left-0 top-12" />
               </div>
 
               <ShareButton className="ui-icon-btn" />
@@ -736,37 +603,7 @@ const MoviePage = () => {
       )}
 
       {/* ── Playlist Creation Modal ── */}
-      {isModalOpen && createPortal(
-        <div className="ui-modal-backdrop" onClick={() => setIsModalOpen(false)}>
-          <form
-            className="ui-modal"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreatePlaylistSubmit}
-          >
-            <h3>Create New Playlist</h3>
-            <p>Enter a name for your playlist. This movie will be added automatically.</p>
-
-            <input
-              type="text"
-              autoFocus
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              placeholder="e.g., Chill Weekend Watchlist"
-              className="ui-modal-input"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setIsModalOpen(false)} className="ui-btn-secondary">
-                Cancel
-              </button>
-              <button type="submit" disabled={!newPlaylistName.trim()} className="ui-btn-primary">
-                Create
-              </button>
-            </div>
-          </form>
-        </div>,
-        document.body
-      )}
+      <CreatePlaylistModal actions={actions} itemLabel="movie" placeholder="e.g., Chill Weekend Watchlist" />
     </main>
   );
 };

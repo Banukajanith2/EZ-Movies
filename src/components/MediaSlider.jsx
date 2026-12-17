@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom"; // 1. Imported Portal utility
+import { useMediaActions } from "../hooks/useMediaActions";
+import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Autoplay } from "swiper/modules";
 import { useNavigate } from "react-router-dom";
@@ -10,27 +11,10 @@ import "swiper/css/navigation";
 
 // Firebase Context & Firestore Modules
 import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
-import { db } from "../firebase/config";
-import { doc, onSnapshot } from "firebase/firestore";
-import {
-  addMovieToFavorites, removeMovieFromFavorites,
-  addTvToFavorites, removeTvFromFavorites,
-  getUserPlaylists, createPlaylistAndAddItem, addItemToPlaylist
-} from "../firebase/useFirestore";
 
 const SliderCard = ({ item }) => {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
-  const { showToast } = useToast();
-  const [isFavorite, setIsFavorite] = useState(false);
 
-  // Playlist UI States
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [playlists, setPlaylists] = useState([]);
-  const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(false);
 
   // Determine media classification dynamically
   const isMovie = item.media_type === "movie" || item.release_date !== undefined;
@@ -40,34 +24,6 @@ const SliderCard = ({ item }) => {
   const rating = item.vote_average;
   const episodeInfo = item.episode_count ? `${item.episode_count} eps` : null;
 
-  // Real-time isolated favorite syncing block
-  useEffect(() => {
-    if (!currentUser) {
-      setIsFavorite(false);
-      return;
-    }
-
-    const userRef = doc(db, "users", currentUser.uid);
-    const unsubscribe = onSnapshot(userRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const userData = docSnap.data();
-        if (isMovie) {
-          const favs = userData.favoriteMovies || [];
-          setIsFavorite(favs.includes(Number(item.id)));
-        } else {
-          const favs = userData.favoriteTvShows || [];
-          setIsFavorite(favs.includes(Number(item.id)));
-        }
-      } else {
-        setIsFavorite(false);
-      }
-    }, (error) => {
-      console.error("Firestore slider listener mismatch:", error);
-      setIsFavorite(false);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser, item.id, isMovie]);
 
   const createSlug = (title, id) => {
     const slug = (title || "unknown")
@@ -86,55 +42,7 @@ const SliderCard = ({ item }) => {
     }
   };
 
-  const handleFavoriteClick = async (e) => {
-    e.stopPropagation(); 
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
 
-    try {
-      if (isMovie) {
-        if (isFavorite) {
-          await removeMovieFromFavorites(currentUser.uid, item.id);
-        } else {
-          await addMovieToFavorites(currentUser.uid, item.id);
-        }
-      } else {
-        if (isFavorite) {
-          await removeTvFromFavorites(currentUser.uid, item.id);
-        } else {
-          await addTvToFavorites(currentUser.uid, item.id);
-        }
-      }
-    } catch (error) {
-      console.error("Slider runtime error updating favorite state:", error);
-    }
-  };
-
-  const handlePlaylistClick = async (e) => {
-    e.stopPropagation(); 
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
-
-    if (isDropdownOpen) {
-      setIsDropdownOpen(false);
-      return;
-    }
-
-    setIsDropdownOpen(true);
-    setIsLoadingPlaylists(true);
-    try {
-      const userLists = await getUserPlaylists(currentUser.uid);
-      setPlaylists(userLists);
-    } catch (err) {
-      console.error("Failed to load user playlists inside slider context", err);
-    } finally {
-      setIsLoadingPlaylists(false);
-    }
-  };
 
   const currentItemPayload = {
     id: Number(item.id),
@@ -145,37 +53,10 @@ const SliderCard = ({ item }) => {
     rating: Number(rating) || 0,       // already derived above
     language: item.original_language === "en" ? "EN" : item.original_language?.toUpperCase() || null,
   };
+  const actions = useMediaActions(currentItemPayload);
 
-  const handleSelectExistingPlaylist = async (e, playlistId) => {
-    e.stopPropagation();
-    try {
-      await addItemToPlaylist(currentUser.uid, playlistId, currentItemPayload);
-      setIsDropdownOpen(false);
-      showToast("Added to playlist!");
-    } catch (error) {
-      console.error("Error saving item to selected slider list", error);
-    }
-  };
 
-  const handleOpenCreateModal = (e) => {
-    e.stopPropagation();
-    setIsDropdownOpen(false);
-    setIsModalOpen(true);
-  };
 
-  const handleCreatePlaylistSubmit = async (e) => {
-    e.stopPropagation();
-    if (!newPlaylistName.trim()) return;
-
-    try {
-      await createPlaylistAndAddItem(currentUser.uid, newPlaylistName.trim(), currentItemPayload);
-      setNewPlaylistName("");
-      setIsModalOpen(false);
-      showToast("Playlist created and media item added!");
-    } catch (error) {
-      console.error("Error handling new slider collection workflow", error);
-    }
-  };
 
   return (
     <>
@@ -205,7 +86,7 @@ const SliderCard = ({ item }) => {
               
               <div className="flex items-center gap-1.5 matches-card-action-cluster">
                 <button 
-                  onClick={handlePlaylistClick}
+                  onClick={actions.toggleMenu}
                   className="media-chip-btn"
                   aria-label="Add to Playlist"
                 >
@@ -215,14 +96,14 @@ const SliderCard = ({ item }) => {
                 </button>
 
                 <button 
-                  onClick={handleFavoriteClick}
-                  className={`media-chip-btn ${isFavorite ? "is-fav" : ""}`}
+                  onClick={actions.toggleFavorite}
+                  className={`media-chip-btn ${actions.isFavorite ? "is-fav" : ""}`}
                   aria-label="Favorite Media Item"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     viewBox="0 0 24 24"
-                    fill={isFavorite ? "currentColor" : "none"}
+                    fill={actions.isFavorite ? "currentColor" : "none"}
                     stroke="currentColor"
                     strokeWidth={2}
                   >
@@ -239,40 +120,7 @@ const SliderCard = ({ item }) => {
             </div>
           </div>
 
-          {isDropdownOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setIsDropdownOpen(false); }} />
-              
-              <div className="ui-menu absolute left-1/2 -translate-x-1/2 bottom-14 w-48" onClick={(e) => e.stopPropagation()}>
-                <button onClick={handleOpenCreateModal} className="ui-menu-new">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                  Make a new playlist
-                </button>
-
-                {playlists.length > 0 && <div className="ui-menu-divider" />}
-
-                <div className="ui-menu-scroll custom-scrollbar">
-                  {isLoadingPlaylists ? (
-                    <p className="ui-menu-empty">Loading lists...</p>
-                  ) : playlists.length === 0 ? (
-                    <p className="ui-menu-empty">No playlists available</p>
-                  ) : (
-                    playlists.map((list) => (
-                      <button
-                        key={list.id}
-                        onClick={(e) => handleSelectExistingPlaylist(e, list.id)}
-                        className="ui-menu-item"
-                      >
-                        {list.name}
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            </>
-          )}
+          <PlaylistMenu actions={actions} className="left-1/2 -translate-x-1/2 bottom-14 w-48" />
 
           <div className={`media-type-tag ${isTV ? "media-type-tag-tv" : "media-type-tag-movie"}`}>
             {isTV ? "TV Show" : "Movie"}
@@ -289,43 +137,7 @@ const SliderCard = ({ item }) => {
       </div>
 
       {/* ── 2. Wrapped the Modal Markup inside createPortal to escape Swiper's layout constraints ── */}
-      {isModalOpen && createPortal(
-        <div
-          className="ui-modal-backdrop"
-          onClick={(e) => { e.stopPropagation(); setIsModalOpen(false); }}
-        >
-          <div className="ui-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Create New Playlist</h3>
-            <p>Enter a name for your playlist. This item will be added automatically.</p>
-
-            <input
-              type="text"
-              autoFocus
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              placeholder="e.g., Marathon List"
-              className="ui-modal-input"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={(e) => { e.stopPropagation(); setIsModalOpen(false); }}
-                className="ui-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleCreatePlaylistSubmit}
-                disabled={!newPlaylistName.trim()}
-                className="ui-btn-primary"
-              >
-                Create
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body // Appends the HTML node cleanly straight into the root DOM body
-      )}
+      <CreatePlaylistModal actions={actions} itemLabel="item" placeholder="e.g., Marathon List" />
     </>
   );
 };

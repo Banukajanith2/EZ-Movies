@@ -9,6 +9,7 @@ import {
   collection,
   addDoc,
   getDocs,
+  getDocsFromServer,
   serverTimestamp,
   query,
   orderBy,
@@ -76,7 +77,9 @@ export const getUserFavoriteIds = async (userId) => {
 export const getUserPlaylists = async (userId) => {
   try {
     const playlistsRef = collection(db, "users", userId, "playlists");
-    const snapshot = await getDocs(playlistsRef);
+    // From the server, not the cache: offline, getDocs() quietly returns an empty cache
+    // ("No playlists yet") instead of failing, so the user never learns why.
+    const snapshot = await getDocsFromServer(playlistsRef);
     return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   } catch (error) {
     console.error("Error fetching user playlists:", error);

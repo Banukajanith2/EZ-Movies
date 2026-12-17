@@ -1784,3 +1784,6 @@
   @apply px-4 py-1.5 rounded-full text-sm font-medium text-white bg-accent hover:opacity-90 cursor-pointer
          transition-opacity;
 }
+
+/* Continue Watching: "S3 · E5" on TV cards (amber like the TV badge) */
+.mcn-resume { @apply font-semibold text-amber-600 dark:text-amber-500; }

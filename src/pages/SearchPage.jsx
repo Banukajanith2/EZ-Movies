@@ -15,7 +15,7 @@ const SORT_OPTIONS = [
   { value: "popularity.desc",          label: "Featured"      },
   { value: "primary_release_date.desc", label: "Latest"        },
   { value: "primary_release_date.asc",  label: "Oldest"        },
-  { value: "vote_average.desc",         label: "IMDb Rating"   },
+  { value: "vote_average.desc",         label: "Top Rated"     }, // TMDB vote average (B27)
   { value: "original_title.asc",        label: "Alphabetical"  },
 ];
 
@@ -26,15 +26,16 @@ const tvSortMap = {
 };
 
 /* ── Select helper (Updated for Dark/Light Adaptive UI) ────── */
-const FilterSelect = ({ label, value, onChange, children }) => (
-  <div className="flex flex-col gap-1 min-w-[110px]">
+const FilterSelect = ({ label, value, onChange, children, disabled = false }) => (
+  <div className={`flex flex-col gap-1 min-w-[110px] ${disabled ? "opacity-45" : ""}`}>
     <label className="text-[10px] font-semibold uppercase tracking-wider text-muted">
       {label}
     </label>
     <select
       value={value}
       onChange={e => onChange(e.target.value)}
-      className="bg-brand-bg text-brand-text text-sm rounded-lg px-2 py-1.5 border border-brand-text/10
+      disabled={disabled}
+      className="disabled:cursor-not-allowed bg-brand-bg text-brand-text text-sm rounded-lg px-2 py-1.5 border border-brand-text/10
                  focus:outline-none focus:border-accent cursor-pointer transition3s"
     >
       {children}
@@ -152,7 +153,8 @@ const SearchPage = () => {
           url.searchParams.set("query",    q.trim());
           url.searchParams.set("page",     pg);
           url.searchParams.set("language", "en-US");
-          if (lg) url.searchParams.set("with_original_language", lg);
+          // /search only takes the text: genre, rating, year range, language and sort
+          // are discover-only, so the form disables them while there's a search term (B12)
         } else {
           url = new URL(`${API_BASE_URL}/discover/${mt}`);
           url.searchParams.set("page",          pg);
@@ -209,6 +211,9 @@ const SearchPage = () => {
   const handleKeyDown = (e) => {
     if (e.key === "Enter") handleSearch();
   };
+
+  // TMDB's /search endpoint can't filter or sort, so those controls only work without a title (B12)
+  const titleSearch = inputValue.trim() !== "";
 
   const handleReset = () => {
     setInputValue(""); setMediaType("movie"); setSelectedGenre("");
@@ -271,33 +276,33 @@ const SearchPage = () => {
               <option value="tv">TV Shows</option>
             </FilterSelect>
 
-            <FilterSelect label="Genre" value={selectedGenre} onChange={setSelectedGenre}>
+            <FilterSelect disabled={titleSearch} label="Genre" value={selectedGenre} onChange={setSelectedGenre}>
               <option value="">All</option>
               {genres.map(g => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect label="Rating" value={rating} onChange={setRating}>
+            <FilterSelect disabled={titleSearch} label="Rating" value={rating} onChange={setRating}>
               {RATINGS.map(r => (
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect label="Year" value={yearRange} onChange={setYearRange}>
+            <FilterSelect disabled={titleSearch} label="Year" value={yearRange} onChange={setYearRange}>
               {YEAR_RANGES.map((yr) => (
                 <option key={yr.value} value={yr.value}>{yr.label}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect label="Language" value={language} onChange={setLanguage}>
+            <FilterSelect disabled={titleSearch} label="Language" value={language} onChange={setLanguage}>
               <option value="">All</option>
               {LANGUAGES.map(l => (
                 <option key={l.code} value={l.code}>{l.label}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect label="Order By" value={sortBy} onChange={setSortBy}>
+            <FilterSelect disabled={titleSearch} label="Order By" value={sortBy} onChange={setSortBy}>
               {SORT_OPTIONS.map(s => (
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
@@ -311,6 +316,13 @@ const SearchPage = () => {
               Reset
             </button>
           </div>
+
+          {titleSearch && (
+            <p className="text-muted text-xs mt-3" data-filters-note="">
+              Searching by title only matches names, so genre, rating, year, language and order don&apos;t apply.
+              Clear the search box to browse with filters.
+            </p>
+          )}
 
           {!loading && totalResults > 0 && (
             <p className="text-muted text-xs mt-3">

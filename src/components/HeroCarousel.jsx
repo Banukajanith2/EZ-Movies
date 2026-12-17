@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import { useMediaActions } from "../hooks/useMediaActions";
+import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { useNavigate } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay } from "swiper/modules";
@@ -14,28 +15,10 @@ import "swiper/css/pagination";
 
 // Firebase Context & Firestore Modules
 import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
-import { db } from "../firebase/config";
-import { doc, onSnapshot } from "firebase/firestore";
-import {
-  addMovieToFavorites, removeMovieFromFavorites,
-  addTvToFavorites, removeTvFromFavorites,
-  getUserPlaylists, createPlaylistAndAddItem, addItemToPlaylist
-} from "../firebase/useFirestore";
 
 // ── SELF-CONTAINED SLIDE ITEM COMPONENT ──────────────────────────────────────
 const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
-  const navigate = useNavigate();
-  const { currentUser } = useAuth();
-  const { showToast } = useToast();
-  const [isFavorite, setIsFavorite] = useState(false);
 
-  // Playlist UI States
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [playlists, setPlaylists] = useState([]);
-  const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(false);
 
   const isMovie = item.media_type === "movie";
   const title = item.title || item.name;
@@ -43,55 +26,7 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
   const overview = item.overview || "";
   const truncatedOverview = overview.length > 200 ? overview.slice(0, 200) + "…" : overview;
 
-  // Sync real-time favorite profile states from Firestore
-  useEffect(() => {
-    if (!currentUser) {
-      setIsFavorite(false);
-      return;
-    }
 
-    const userRef = doc(db, "users", currentUser.uid);
-    const unsubscribe = onSnapshot(userRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const userData = docSnap.data();
-        if (isMovie) {
-          const favs = userData.favoriteMovies || [];
-          setIsFavorite(favs.includes(Number(item.id)));
-        } else {
-          const favs = userData.favoriteTvShows || [];
-          setIsFavorite(favs.includes(Number(item.id)));
-        }
-      } else {
-        setIsFavorite(false);
-      }
-    }, (error) => {
-      console.error("Hero Carousel live sync error:", error);
-      setIsFavorite(false);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser, item.id, isMovie]);
-
-  const handleFavoriteClick = async () => {
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
-
-    try {
-      if (isMovie) {
-        isFavorite
-          ? await removeMovieFromFavorites(currentUser.uid, item.id)
-          : await addMovieToFavorites(currentUser.uid, item.id);
-      } else {
-        isFavorite
-          ? await removeTvFromFavorites(currentUser.uid, item.id)
-          : await addTvToFavorites(currentUser.uid, item.id);
-      }
-    } catch (error) {
-      console.error("Error updating favorite status within Hero context:", error);
-    }
-  };
 
   // ── PLAYLIST HANDLERS ─────────────────────────────────────────────────────
 
@@ -104,64 +39,11 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
     rating: Number(item.vote_average) || 0,   // ← fix: item.vote_average not rating
     language: item.original_language === "en" ? "EN" : item.original_language?.toUpperCase() || null,
   };
+  const actions = useMediaActions(currentItemPayload, { onOpen: onPause, onClose: onResume });
 
-  const handlePlaylistClick = async () => {
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
 
-    if (isDropdownOpen) {
-      setIsDropdownOpen(false);
-      onResume?.();
-      return;
-    }
 
-    setIsDropdownOpen(true);
-    onPause?.();
-    setIsLoadingPlaylists(true);
-    try {
-      const userLists = await getUserPlaylists(currentUser.uid);
-      setPlaylists(userLists);
-    } catch (err) {
-      console.error("Failed to load user playlists inside hero context", err);
-    } finally {
-      setIsLoadingPlaylists(false);
-    }
-  };
 
-  const handleSelectExistingPlaylist = async (e, playlistId) => {
-    e.stopPropagation();
-    try {
-      await addItemToPlaylist(currentUser.uid, playlistId, currentItemPayload);
-      setIsDropdownOpen(false);
-      onResume?.();
-      showToast("Added to playlist!");
-    } catch (error) {
-      console.error("Error saving item to selected hero list", error);
-    }
-  };
-
-  const handleOpenCreateModal = (e) => {
-    e.stopPropagation();
-    setIsDropdownOpen(false);
-    setIsModalOpen(true);
-  };
-
-  const handleCreatePlaylistSubmit = async (e) => {
-    e.stopPropagation();
-    if (!newPlaylistName.trim()) return;
-
-    try {
-      await createPlaylistAndAddItem(currentUser.uid, newPlaylistName.trim(), currentItemPayload);
-      setNewPlaylistName("");
-      setIsModalOpen(false);
-      onResume?.();
-      showToast("Playlist created and media item added!");
-    } catch (error) {
-      console.error("Error handling new hero collection workflow", error);
-    }
-  };
 
   return (
     <div className="hero-slide">
@@ -223,7 +105,7 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
             {/* Playlist Button + Dropdown anchor */}
             <div className="relative">
               <button
-                onClick={handlePlaylistClick}
+                onClick={actions.toggleMenu}
                 className="media-chip-btn media-chip-btn-lg"
                 title="Add to Playlist"
                 aria-label="Add to Playlist"
@@ -234,61 +116,20 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
               </button>
 
               {/* Playlist Dropdown */}
-              {isDropdownOpen && (
-                <>
-                  {/* Backdrop to close on outside click */}
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={(e) => { e.stopPropagation(); setIsDropdownOpen(false); onResume?.(); }}
-                  />
-
-                  <div
-                    className="ui-menu absolute left-0 bottom-12 w-52"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      onClick={handleOpenCreateModal}
-                      className="ui-menu-new"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                      </svg>
-                      Make a new playlist
-                    </button>
-
-                    {playlists.length > 0 && <div className="ui-menu-divider" />}
-
-                    <div className="ui-menu-scroll">
-                      {isLoadingPlaylists ? (
-                        <p className="ui-menu-empty">Loading lists...</p>
-                      ) : (
-                        playlists.map((list) => (
-                          <button
-                            key={list.id}
-                            onClick={(e) => handleSelectExistingPlaylist(e, list.id)}
-                            className="ui-menu-item"
-                          >
-                            {list.name}
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </>
-              )}
+              <PlaylistMenu actions={actions} className="left-0 bottom-12 w-52" />
             </div>
 
             {/* Heart Favorite Toggle Button */}
             <button
-              onClick={handleFavoriteClick}
-              className={`media-chip-btn media-chip-btn-lg ${isFavorite ? "is-fav" : ""}`}
-              title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+              onClick={actions.toggleFavorite}
+              className={`media-chip-btn media-chip-btn-lg ${actions.isFavorite ? "is-fav" : ""}`}
+              title={actions.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
               aria-label="Favorite Toggle Button"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
-                fill={isFavorite ? "currentColor" : "none"}
+                fill={actions.isFavorite ? "currentColor" : "none"}
                 stroke="currentColor"
                 strokeWidth={2}
                 className="w-5 h-5"
@@ -302,46 +143,7 @@ const HeroSlideItem = ({ item, handleWatch, onPause, onResume }) => {
       </div>
 
       {/* Create Playlist Modal — portaled to body to escape Swiper stacking context */}
-      {isModalOpen && createPortal(
-        <div
-          className="ui-modal-backdrop"
-          onClick={(e) => { e.stopPropagation(); setIsModalOpen(false); onResume?.(); }}
-        >
-          <div
-            className="ui-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3>Create New Playlist</h3>
-            <p>Enter a name for your playlist. This item will be added automatically.</p>
-
-            <input
-              type="text"
-              autoFocus
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              placeholder="e.g., Marathon List"
-              className="ui-modal-input"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={(e) => { e.stopPropagation(); setIsModalOpen(false); onResume?.(); }}
-                className="ui-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleCreatePlaylistSubmit}
-                disabled={!newPlaylistName.trim()}
-                className="ui-btn-primary"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <CreatePlaylistModal actions={actions} itemLabel="item" placeholder="e.g., Marathon List" />
     </div>
   );
 };

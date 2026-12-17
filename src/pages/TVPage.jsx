@@ -1,19 +1,10 @@
-import { useParams, useNavigate, Navigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom"; // Safe absolute container rendering
+import { useParams, useNavigate, useSearchParams, Navigate } from "react-router-dom";
+import { useMediaActions } from "../hooks/useMediaActions";
+import { PlaylistMenu, CreatePlaylistModal } from "../components/AddToPlaylist";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
-import { db } from "../firebase/config";
-import { doc, onSnapshot } from "firebase/firestore";
-import {
-  addTvToFavorites,
-  removeTvFromFavorites,
-  getUserPlaylists,
-  createPlaylistAndAddItem,
-  addItemToPlaylist,
-  recordContinueWatching,
-} from "../firebase/useFirestore";
+import { recordContinueWatching } from "../firebase/useFirestore";
 
 import Spinner from "../components/Spinner";
 import Navbar from "../components/Navbar";
@@ -90,9 +81,16 @@ const TV_SERVERS = [
 
 const TVPage = () => {
   const { slug } = useParams();
+
+  // Continue Watching links here with ?season=&episode= to resume that episode.
+  // Read once for the initial state, then removed from the URL (effect below).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const resumeRef = useRef({
+    season: Number(searchParams.get("season")) || 1,
+    episode: Number(searchParams.get("episode")) || 1,
+  });
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { showToast } = useToast();
 
   // TV Show Core States
   const [tvShow, setTvShow] = useState(null);
@@ -100,8 +98,8 @@ const TVPage = () => {
   const [showPlayer, setShowPlayer] = useState(false);
 
   // Video Streaming Track States
-  const [selectedSeason, setSelectedSeason] = useState(1);
-  const [selectedEpisode, setSelectedEpisode] = useState(1);
+  const [selectedSeason, setSelectedSeason] = useState(() => resumeRef.current.season);
+  const [selectedEpisode, setSelectedEpisode] = useState(() => resumeRef.current.episode);
   const [episodesList, setEpisodesList] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
@@ -128,12 +126,6 @@ const TVPage = () => {
   });
 
   // Firestore Syncing & UI States
-  const [isFavorite, setIsFavorite] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [playlists, setPlaylists] = useState([]);
-  const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(false);
 
   const tvId = slug?.split("-").pop();
 
@@ -180,8 +172,13 @@ const TVPage = () => {
 
         const data = await response.json();
         setTvShow(data);
-        setSelectedSeason(1);
-        setSelectedEpisode(1);
+        // Keep the starting season if the show has it; otherwise use its first real
+        // season (some shows don't start at 1, and a resume link can be outdated).
+        const seasonNumbers = (data.seasons || []).map((s) => s.season_number).filter((n) => n > 0);
+        if (seasonNumbers.length && !seasonNumbers.includes(resumeRef.current.season)) {
+          setSelectedSeason(seasonNumbers[0]);
+          setSelectedEpisode(1);
+        }
       } catch (error) {
         // Rendering <Navigate replace> below handles the redirect (see MoviePage)
         console.error("Error fetching TV details:", error);
@@ -225,38 +222,55 @@ const TVPage = () => {
     return () => controller.abort();
   }, [selectedSeason, tvId, tvShow]);
 
-  // 3. Real-time TV-specific favorite tracking
-  useEffect(() => {
-    if (!currentUser || !tvShow?.id) {
-      setIsFavorite(false);
-      return;
-    }
-
-    const userRef = doc(db, "users", currentUser.uid);
-    const targetId = Number(tvShow.id);
-
-    const unsubscribe = onSnapshot(userRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const userData = docSnap.data();
-        const favs = userData.favoriteTvShows || [];
-        const hasIt = favs.map(id => Number(id)).includes(targetId);
-        setIsFavorite(hasIt);
-      } else {
-        setIsFavorite(false);
-      }
-    }, (error) => {
-      console.error("Snapshot error:", error);
-      setIsFavorite(false);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser, tvShow?.id]);
 
   // The route remounts this page per slug (see KeyedBySlug in main.jsx), so all
   // state starts fresh for each show; only the scroll position needs resetting.
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [tvId]);
+
+  // Stored shape for favorites / playlists / continue-watching (null until loaded).
+  // Built before the early returns because useMediaActions is a hook.
+  const currentItemPayload = useMemo(
+    () =>
+      tvShow
+        ? {
+            id: Number(tvShow.id),
+            type: "tv",
+            title: tvShow.name,
+            poster_path: tvShow.poster_path,
+            year: tvShow.first_air_date?.split("-")[0] || null,
+            rating: Number(tvShow.vote_average) || 0,
+            language: tvShow.original_language === "en" ? "EN" : tvShow.original_language?.toUpperCase() || null,
+          }
+        : null,
+    [tvShow]
+  );
+  const actions = useMediaActions(currentItemPayload);
+
+  useEffect(() => {
+    if (searchParams.has("season") || searchParams.has("episode")) {
+      setSearchParams(
+        (params) => {
+          params.delete("season");
+          params.delete("episode");
+          return params;
+        },
+        { replace: true }
+      );
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Continue Watching: save the episode being watched, also when it changes (next/prev,
+  // episode list, season cards). Debounced so clicking through episodes writes once.
+  const uid = currentUser?.uid;
+  useEffect(() => {
+    if (!showPlayer || !uid || !currentItemPayload) return;
+    const timer = setTimeout(() => {
+      recordContinueWatching(uid, { ...currentItemPayload, season: selectedSeason, episode: selectedEpisode });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [showPlayer, uid, currentItemPayload, selectedSeason, selectedEpisode]);
 
   if (pageLoading) {
     return (
@@ -298,15 +312,6 @@ const TVPage = () => {
 
   const activeEpisode = episodesList.find((ep) => ep.episode_number === selectedEpisode);
 
-  const currentItemPayload = {
-    id: Number(tvShow.id),
-    type: "tv",
-    title: tvShow.name,
-    poster_path: tvShow.poster_path,
-    year: year,
-    rating: Number(tvShow.vote_average),
-    language: lang
-  };
 
   const facts = [
     { key: "Status", value: tvShow.status },
@@ -317,70 +322,8 @@ const TVPage = () => {
     { key: "Language", value: spokenLanguage },
   ].filter((fact) => fact.value);
 
-  // ── Action Handlers ──
-  const handleFavoriteClick = async () => {
-    if (!currentUser) { navigate("/login"); return; }
-    try {
-      if (isFavorite) {
-        await removeTvFromFavorites(currentUser.uid, Number(tvShow.id));
-      } else {
-        await addTvToFavorites(currentUser.uid, Number(tvShow.id));
-      }
-    } catch (error) {
-      console.error("Error toggling favorite TV state:", error);
-    }
-  };
-
-  const handlePlaylistButtonClick = async () => {
-    if (!currentUser) { navigate("/login"); return; }
-    if (isDropdownOpen) { setIsDropdownOpen(false); return; }
-
-    setIsDropdownOpen(true);
-    setIsLoadingPlaylists(true);
-    try {
-      const userLists = await getUserPlaylists(currentUser.uid);
-      setPlaylists(userLists);
-    } catch (err) {
-      console.error("Failed to load user playlists", err);
-    } finally {
-      setIsLoadingPlaylists(false);
-    }
-  };
-
-  const handleSelectExistingPlaylist = async (playlistId) => {
-    try {
-      await addItemToPlaylist(currentUser.uid, playlistId, currentItemPayload);
-      setIsDropdownOpen(false);
-      showToast("Added to playlist!");
-    } catch (error) {
-      console.error("Error saving to playlist", error);
-    }
-  };
-
-  const handleOpenCreateModal = () => {
-    setIsDropdownOpen(false);
-    setIsModalOpen(true);
-  };
-
-  const handleCreatePlaylistSubmit = async (e) => {
-    e.preventDefault();
-    if (!newPlaylistName.trim()) return;
-    try {
-      await createPlaylistAndAddItem(currentUser.uid, newPlaylistName.trim(), currentItemPayload);
-      setNewPlaylistName("");
-      setIsModalOpen(false);
-      showToast("Playlist created and TV show added!");
-    } catch (error) {
-      console.error("Error creating new playlist", error);
-    }
-  };
-
-  const handlePlayClick = () => {
-    setShowPlayer(true);
-    if (currentUser) {
-      recordContinueWatching(currentUser.uid, currentItemPayload);
-    }
-  };
+  // Recording to Continue Watching happens in the effect above
+  const handlePlayClick = () => setShowPlayer(true);
 
   const handleServerChange = (index) => {
     setActiveServer(index);
@@ -777,15 +720,15 @@ const TVPage = () => {
               <ImdbButton id={tvShow.id} mediaType="tv" />
 
               <button
-                onClick={handleFavoriteClick}
-                className={`ui-icon-btn ${isFavorite ? "is-fav" : ""}`}
+                onClick={actions.toggleFavorite}
+                className={`ui-icon-btn ${actions.isFavorite ? "is-fav" : ""}`}
                 aria-label="Favorite TV Show"
-                title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+                title={actions.isFavorite ? "Remove from Favorites" : "Add to Favorites"}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
-                  fill={isFavorite ? "currentColor" : "none"}
+                  fill={actions.isFavorite ? "currentColor" : "none"}
                   stroke="currentColor"
                   strokeWidth={2}
                 >
@@ -796,8 +739,8 @@ const TVPage = () => {
               {/* Playlist button + dropdown anchor */}
               <div className="relative flex items-center justify-center">
                 <button
-                  onClick={handlePlaylistButtonClick}
-                  className={`ui-icon-btn ${isDropdownOpen ? "is-open" : ""}`}
+                  onClick={actions.toggleMenu}
+                  className={`ui-icon-btn ${actions.menuOpen ? "is-open" : ""}`}
                   aria-label="Add to Playlist"
                   title="Add to Playlist"
                 >
@@ -806,40 +749,7 @@ const TVPage = () => {
                   </svg>
                 </button>
 
-                {isDropdownOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)} />
-
-                    <div className="ui-menu absolute left-0 top-12">
-                      <button onClick={handleOpenCreateModal} className="ui-menu-new">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        Make a new playlist
-                      </button>
-
-                      {playlists.length > 0 && <div className="ui-menu-divider" />}
-
-                      <div className="ui-menu-scroll">
-                        {isLoadingPlaylists ? (
-                          <p className="ui-menu-empty">Loading lists...</p>
-                        ) : playlists.length === 0 ? (
-                          <p className="ui-menu-empty">No playlists available</p>
-                        ) : (
-                          playlists.map((list) => (
-                            <button
-                              key={list.id}
-                              onClick={() => handleSelectExistingPlaylist(list.id)}
-                              className="ui-menu-item"
-                            >
-                              {list.name}
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
+                <PlaylistMenu actions={actions} className="left-0 top-12" />
               </div>
 
               <ShareButton className="ui-icon-btn" />
@@ -880,37 +790,7 @@ const TVPage = () => {
       )}
 
       {/* ── Playlist Creation Modal ── */}
-      {isModalOpen && createPortal(
-        <div className="ui-modal-backdrop" onClick={() => setIsModalOpen(false)}>
-          <form
-            className="ui-modal"
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleCreatePlaylistSubmit}
-          >
-            <h3>Create New Playlist</h3>
-            <p>Enter a name for your playlist. This series will be added automatically.</p>
-
-            <input
-              type="text"
-              autoFocus
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              placeholder="e.g., Series Binge List"
-              className="ui-modal-input"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setIsModalOpen(false)} className="ui-btn-secondary">
-                Cancel
-              </button>
-              <button type="submit" disabled={!newPlaylistName.trim()} className="ui-btn-primary">
-                Create
-              </button>
-            </div>
-          </form>
-        </div>,
-        document.body
-      )}
+      <CreatePlaylistModal actions={actions} itemLabel="series" placeholder="e.g., Series Binge List" />
     </main>
   );
 };

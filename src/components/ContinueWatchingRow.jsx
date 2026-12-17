@@ -69,7 +69,9 @@ const ContinueWatchingRow = () => {
               const adapted = adaptStoredMediaItem(item);
               return (
                 <SwiperSlide key={`${item.type}-${item.id}`}>
-                  {item.type === "tv" ? <TvCard tvShow={adapted} /> : <MovieCard movie={adapted} />}
+                  {item.type === "tv" ? (
+                    <TvCard tvShow={adapted} resume={item.season ? { season: item.season, episode: item.episode } : null} />
+                  ) : <MovieCard movie={adapted} />}
                 </SwiperSlide>
               );
             })}

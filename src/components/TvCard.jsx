@@ -1,15 +1,9 @@
-import { useState, useEffect } from "react";
+import { useMediaActions } from "../hooks/useMediaActions";
+import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { srcSet } from "../utils/tmdbImage";
-import { createPortal } from "react-dom"; // Imported Portal utility for layout insurance
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
-import { db } from "../firebase/config";
-import { doc, onSnapshot } from "firebase/firestore";
 
 // Import TV show database services and playlist services
-import { addTvToFavorites, removeTvFromFavorites } from "../firebase/useFirestore";
-import { getUserPlaylists, createPlaylistAndAddItem, addItemToPlaylist } from "../firebase/useFirestore";
 
 const TvCard = ({
   tvShow: {
@@ -21,43 +15,11 @@ const TvCard = ({
     original_language,
   },
   className = "",
+  resume = null, // { season, episode } from Continue Watching
 }) => {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
-  const { showToast } = useToast();
-  const [isFavorite, setIsFavorite] = useState(false);
 
-  // Playlist UI States
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [playlists, setPlaylists] = useState([]);
-  const [newPlaylistName, setNewPlaylistName] = useState("");
-  const [isLoadingPlaylists, setIsLoadingPlaylists] = useState(false);
 
-  // Sync real-time favorite status for this TV show from Firestore
-  useEffect(() => {
-    if (!currentUser) {
-      setIsFavorite(false);
-      return;
-    }
-
-    const userRef = doc(db, "users", currentUser.uid);
-    
-    const unsubscribe = onSnapshot(userRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const userData = docSnap.data();
-        const favs = userData.favoriteTvShows || [];
-        setIsFavorite(favs.includes(Number(id)));
-      } else {
-        setIsFavorite(false);
-      }
-    }, (error) => {
-      console.error("Snapshot error:", error);
-      setIsFavorite(false);
-    });
-
-    return () => unsubscribe();
-  }, [currentUser, id]);
 
   // Convert TV title + id to a slug
   const createSlug = (name, id) => {
@@ -69,51 +31,11 @@ const TvCard = ({
   };
 
   const handleClick = () => {
-    navigate(`/tv/${createSlug(name, id)}`);
+    const query = resume?.season ? `?season=${resume.season}&episode=${resume.episode || 1}` : "";
+    navigate(`/tv/${createSlug(name, id)}${query}`);
   };
 
-  const handleFavoriteClick = async (e) => {
-    e.stopPropagation(); // Stops parent container layout navigation click
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
 
-    try {
-      if (isFavorite) {
-        await removeTvFromFavorites(currentUser.uid, id);
-      } else {
-        await addTvToFavorites(currentUser.uid, id);
-      }
-    } catch (error) {
-      console.error("Error toggling favorite TV state:", error);
-    }
-  };
-
-  // On-demand playlist loading when clicking the "+" button
-  const handlePlaylistButtonClick = async (e) => {
-    e.stopPropagation();
-    if (!currentUser) {
-      navigate("/login");
-      return;
-    }
-
-    if (isDropdownOpen) {
-      setIsDropdownOpen(false);
-      return;
-    }
-
-    setIsDropdownOpen(true);
-    setIsLoadingPlaylists(true);
-    try {
-      const userLists = await getUserPlaylists(currentUser.uid);
-      setPlaylists(userLists);
-    } catch (err) {
-      console.error("Failed to load user playlists", err);
-    } finally {
-      setIsLoadingPlaylists(false);
-    }
-  };
 
   // Shifted data parsing logic UP so the payload variable can securely access them
   const year = first_air_date ? first_air_date.split("-")[0] : null;
@@ -129,37 +51,10 @@ const TvCard = ({
     rating: Number(vote_average),        // Added field
     language: lang                       // Added field
   };
+  const actions = useMediaActions(currentItemPayload);
 
-  const handleSelectExistingPlaylist = async (e, playlistId) => {
-    e.stopPropagation();
-    try {
-      await addItemToPlaylist(currentUser.uid, playlistId, currentItemPayload);
-      setIsDropdownOpen(false);
-      showToast("Added to playlist!");
-    } catch (error) {
-      console.error("Error saving to playlist", error);
-    }
-  };
 
-  const handleOpenCreateModal = (e) => {
-    e.stopPropagation();
-    setIsDropdownOpen(false);
-    setIsModalOpen(true);
-  };
 
-  const handleCreatePlaylistSubmit = async (e) => {
-    e.stopPropagation();
-    if (!newPlaylistName.trim()) return;
-
-    try {
-      await createPlaylistAndAddItem(currentUser.uid, newPlaylistName.trim(), currentItemPayload);
-      setNewPlaylistName("");
-      setIsModalOpen(false);
-      showToast("Playlist created and TV show added!");
-    } catch (error) {
-      console.error("Error creating new playlist", error);
-    }
-  };
 
   return (
     <>
@@ -193,7 +88,7 @@ const TvCard = ({
               <div className="tv-controls">
                 {/* Playlist Addition Plus Button */}
                 <button 
-                  onClick={handlePlaylistButtonClick}
+                  onClick={actions.toggleMenu}
                   className="media-chip-btn"
                   aria-label="Add to Playlist"
                 >
@@ -204,14 +99,14 @@ const TvCard = ({
 
                 {/* Heart Favorite Button */}
                 <button 
-                  onClick={handleFavoriteClick}
-                  className={`media-chip-btn ${isFavorite ? "is-fav" : ""}`}
+                  onClick={actions.toggleFavorite}
+                  className={`media-chip-btn ${actions.isFavorite ? "is-fav" : ""}`}
                   aria-label="Favorite TV Show"
                 >
                   <svg 
                     xmlns="http://www.w3.org/2000/svg" 
                     viewBox="0 0 24 24" 
-                    fill={isFavorite ? "currentColor" : "none"} 
+                    fill={actions.isFavorite ? "currentColor" : "none"} 
                     stroke="currentColor" 
                     strokeWidth={2} 
                     className="w-4 h-4"
@@ -232,41 +127,7 @@ const TvCard = ({
           </div>
 
           {/* ── Dropdown Options Menu ── */}
-          {isDropdownOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setIsDropdownOpen(false); }} />
-              
-              <div className="ui-menu absolute left-1/2 -translate-x-1/2 bottom-14 w-48" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={handleOpenCreateModal}
-                  className="ui-menu-new"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                  </svg>
-                  Make a new playlist
-                </button>
-
-                {playlists.length > 0 && <div className="ui-menu-divider" />}
-
-                <div className="ui-menu-scroll custom-scrollbar">
-                  {isLoadingPlaylists ? (
-                    <p className="ui-menu-empty">Loading lists...</p>
-                  ) : (
-                    playlists.map((list) => (
-                      <button
-                        key={list.id}
-                        onClick={(e) => handleSelectExistingPlaylist(e, list.id)}
-                        className="ui-menu-item"
-                      >
-                        {list.name}
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            </>
-          )}
+          <PlaylistMenu actions={actions} className="left-1/2 -translate-x-1/2 bottom-14 w-48" />
 
           <span className="mcn-type-badge mcn-type-badge-tv">TV Show</span>
         </div>
@@ -275,6 +136,12 @@ const TvCard = ({
         <div className="mcn-info">
           <p className="mcn-title">{name}</p>
           <div className="mcn-meta">
+            {resume?.season && (
+              <>
+                <span className="mcn-resume">S{resume.season} · E{resume.episode || 1}</span>
+                {(year || lang) && <span className="text-gray-600">•</span>}
+              </>
+            )}
             {year && <span>{year}</span>}
             {year && lang && <span className="text-gray-600">•</span>}
             {lang && <span>{lang}</span>}
@@ -283,46 +150,7 @@ const TvCard = ({
       </div>
 
       {/* ── Playlist Creation Modal (Portaled to body to completely prevent layout clipping) ── */}
-      {isModalOpen && createPortal(
-        <div 
-          className="ui-modal-backdrop"
-          onClick={(e) => { e.stopPropagation(); setIsModalOpen(false); }}
-        >
-          <div 
-            className="ui-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3>Create New Playlist</h3>
-            <p>Enter a name for your playlist. This TV show will be added automatically.</p>
-            
-            <input
-              type="text"
-              autoFocus
-              value={newPlaylistName}
-              onChange={(e) => setNewPlaylistName(e.target.value)}
-              placeholder="e.g., Weekend Binge"
-              className="ui-modal-input"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={(e) => { e.stopPropagation(); setIsModalOpen(false); }}
-                className="ui-btn-secondary"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleCreatePlaylistSubmit}
-                disabled={!newPlaylistName.trim()}
-                className="ui-btn-primary"
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <CreatePlaylistModal actions={actions} itemLabel="TV show" placeholder="e.g., Weekend Binge" />
     </>
   );
 };
