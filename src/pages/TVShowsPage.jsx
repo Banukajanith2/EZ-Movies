@@ -159,7 +159,9 @@ const TVShowsPage = () => {
           </button>
         </div>
 
-        <div className="flex gap-6 items-start">
+        {/* Row stretches to the taller of the filter rail and the results, so the
+            pagination (mt-auto) sits level with the bottom of the rail on short pages */}
+        <div className="flex gap-6 items-stretch mb-10">
           <FilterSidebar
             tone="tv"
             categories={CATEGORIES}
@@ -181,7 +183,7 @@ const TVShowsPage = () => {
             onClose={() => setMobileFiltersOpen(false)}
           />
 
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 flex flex-col">
 
             <section className="search-results-grid browse-results-grid">
               {loading ? (
@@ -201,7 +203,7 @@ const TVShowsPage = () => {
             </section>
 
             {!loading && tvShows.length > 0 && (
-              <div className="tone-tv flex justify-center mt-4 mb-10">
+              <div className="tone-tv flex justify-center mt-auto pt-6">
                 <Pagination page={page} setPage={setPage} totalPages={totalPages} />
               </div>
             )}

@@ -156,7 +156,9 @@ const MoviesPage = () => {
           </button>
         </div>
 
-        <div className="flex gap-6 items-start">
+        {/* Row stretches to the taller of the filter rail and the results, so the
+            pagination (mt-auto) sits level with the bottom of the rail on short pages */}
+        <div className="flex gap-6 items-stretch mb-10">
           <FilterSidebar
             categories={CATEGORIES}
             category={category}
@@ -177,7 +179,7 @@ const MoviesPage = () => {
             onClose={() => setMobileFiltersOpen(false)}
           />
 
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 flex flex-col">
 
             <section className="search-results-grid browse-results-grid">
               {loading ? (
@@ -197,7 +199,7 @@ const MoviesPage = () => {
             </section>
 
             {!loading && movies.length > 0 && (
-              <div className="flex justify-center mt-4 mb-10">
+              <div className="flex justify-center mt-auto pt-6">
                 <Pagination page={page} setPage={setPage} totalPages={totalPages} />
               </div>
             )}
