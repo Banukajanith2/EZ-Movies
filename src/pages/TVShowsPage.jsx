@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
-import { YEAR_RANGES, WATCH_REGION } from "../constants/filters";
+import { parseYearRange, WATCH_REGION } from "../constants/filters";
 import Navbar from "../components/Navbar";
 import TvCard from "../components/TvCard";
 import { MovieCardSkeletonGrid } from "../components/MovieCardSkeleton";
@@ -8,6 +8,7 @@ import Footer from "../components/Footer";
 import Pagination from "../components/Pagination";
 import FilterSidebar from "../components/FilterSidebar";
 import { usePageMeta } from "../hooks/usePageMeta";
+import { useBrowseParams } from "../hooks/useBrowseParams";
 
 const CATEGORIES = [
   { value: "popular",     label: "Popular",         icon: "🔥" },
@@ -56,7 +57,7 @@ const buildDiscoverUrl = ({ category, page, selectedGenres, selectedProviders, l
   if (rating) url.searchParams.set("vote_average.gte", rating);
 
   // A manual year range overrides the category's implicit date window.
-  const yearObj = YEAR_RANGES[yearRange];
+  const yearObj = parseYearRange(yearRange);
   if (yearObj.gte) {
     url.searchParams.set("first_air_date.gte", `${yearObj.gte}-01-01`);
     url.searchParams.set("first_air_date.lte", `${yearObj.lte}-12-31`);
@@ -71,16 +72,20 @@ const TVShowsPage = () => {
     description:
       "Browse TV series by genre, year, rating and language. Track seasons and episodes and stream them in HD on EZ Movies.",
   });
-  const [category, setCategory] = useState("popular");
+  // Filters and page live in the URL so Back from a title restores them
+  const {
+    category, setCategory,
+    selectedGenres, toggleGenre,
+    selectedProviders, toggleProvider,
+    language, setLanguage,
+    rating, setRating,
+    yearRange, setYearRange,
+    page, setPage,
+    reset: handleReset,
+  } = useBrowseParams();
   const [genres, setGenres] = useState([]);
-  const [selectedGenres, setSelectedGenres] = useState([]);
-  const [selectedProviders, setSelectedProviders] = useState([]);
-  const [language, setLanguage] = useState("");
-  const [rating, setRating] = useState("");
-  const [yearRange, setYearRange] = useState(0);
 
   const [tvShows, setTvShows] = useState([]);
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,12 +102,9 @@ const TVShowsPage = () => {
     fetchGenres();
   }, []);
 
-  // Any filter change resets to page 1.
   useEffect(() => {
-    setPage(1);
-  }, [category, selectedGenres, selectedProviders, language, rating, yearRange]);
+    let cancelled = false; // ignore a slow response once newer filters are in
 
-  useEffect(() => {
     const fetchTvShows = async () => {
       setLoading(true);
       setError("");
@@ -112,39 +114,25 @@ const TVShowsPage = () => {
         const response = await fetch(url.toString(), API_OPTIONS);
         if (!response.ok) throw new Error("Failed to fetch TV shows");
         const data = await response.json();
+        if (cancelled) return;
         setTvShows(data.results || []);
         setTotalPages(data.total_pages || 1);
         if (!(data.results || []).length) setError("No TV shows match these filters.");
       } catch (err) {
+        if (cancelled) return;
         setError("Something went wrong. Please try again.");
         console.error("Error fetching TV shows:", err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchTvShows();
+    return () => { cancelled = true; };
   }, [category, page, selectedGenres, selectedProviders, language, rating, yearRange]);
-
-  const toggleGenre = (id) => {
-    setSelectedGenres((prev) => prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]);
-  };
-
-  const toggleProvider = (id) => {
-    setSelectedProviders((prev) => prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]);
-  };
-
-  const handleReset = () => {
-    setCategory("popular");
-    setSelectedGenres([]);
-    setSelectedProviders([]);
-    setLanguage("");
-    setRating("");
-    setYearRange(0);
-  };
 
   const activeFilterCount =
     selectedGenres.length + selectedProviders.length +
-    (language ? 1 : 0) + (rating ? 1 : 0) + (yearRange !== 0 ? 1 : 0);
+    (language ? 1 : 0) + (rating ? 1 : 0) + (yearRange ? 1 : 0);
 
   return (
     <div className="relative min-h-screen bg-brand-bg text-brand-text transition-colors duration-300">
@@ -173,6 +161,7 @@ const TVShowsPage = () => {
 
         <div className="flex gap-6 items-start">
           <FilterSidebar
+            tone="tv"
             categories={CATEGORIES}
             category={category}
             onCategoryChange={setCategory}
@@ -193,13 +182,8 @@ const TVShowsPage = () => {
           />
 
           <div className="flex-1 min-w-0">
-            {!loading && tvShows.length > 0 && (
-              <div className="flex justify-center">
-                <Pagination page={page} setPage={setPage} totalPages={totalPages} />
-              </div>
-            )}
 
-            <section className="search-results-grid">
+            <section className="search-results-grid browse-results-grid">
               {loading ? (
                 <MovieCardSkeletonGrid />
               ) : error ? (
@@ -217,7 +201,7 @@ const TVShowsPage = () => {
             </section>
 
             {!loading && tvShows.length > 0 && (
-              <div className="flex justify-center mt-4 mb-10">
+              <div className="tone-tv flex justify-center mt-4 mb-10">
                 <Pagination page={page} setPage={setPage} totalPages={totalPages} />
               </div>
             )}

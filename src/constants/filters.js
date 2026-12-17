@@ -34,15 +34,50 @@ export const RATINGS = [
   { value: "9", label: "9+" },
 ];
 
-export const YEAR_RANGES = [
-  { label: "All Years",   gte: "",     lte: ""     },
-  { label: "2024–2025",   gte: "2024", lte: "2025" },
-  { label: "2020–2023",   gte: "2020", lte: "2023" },
-  { label: "2010–2019",   gte: "2010", lte: "2019" },
-  { label: "2000–2009",   gte: "2000", lte: "2009" },
-  { label: "1990–1999",   gte: "1990", lte: "1999" },
-  { label: "Before 1990", gte: "1900", lte: "1989" },
-];
+/**
+ * Release-year ranges, built from today's date so they never go stale:
+ *   This year (e.g. 2026) · rest of the current decade (2020–2025) · earlier decades · Before 1990.
+ * On 1 Jan the list rolls over by itself. In a decade's first year (2030) the
+ * "rest of decade" bucket is skipped and 2020–2029 becomes a normal decade.
+ *
+ * `value` is the range itself ("2026", "2020-2025", "before-1990"), and that's what
+ * goes in the URL (?year=2020-2025), so old links keep working after the list changes.
+ */
+const OLDEST_DECADE = 1990;
+
+export const buildYearRanges = (currentYear = new Date().getFullYear()) => {
+  const decadeStart = currentYear - (currentYear % 10);
+  const ranges = [
+    { value: "", label: "All years", gte: "", lte: "" },
+    { value: String(currentYear), label: String(currentYear), gte: String(currentYear), lte: String(currentYear) },
+  ];
+  if (decadeStart < currentYear - 1) {
+    ranges.push({ value: `${decadeStart}-${currentYear - 1}`, label: `${decadeStart}–${currentYear - 1}`, gte: String(decadeStart), lte: String(currentYear - 1) });
+  } else if (decadeStart === currentYear - 1) {
+    ranges.push({ value: String(decadeStart), label: String(decadeStart), gte: String(decadeStart), lte: String(decadeStart) });
+  }
+  for (let d = decadeStart - 10; d >= OLDEST_DECADE; d -= 10) {
+    ranges.push({ value: `${d}-${d + 9}`, label: `${d}–${d + 9}`, gte: String(d), lte: String(d + 9) });
+  }
+  ranges.push({ value: `before-${OLDEST_DECADE}`, label: `Before ${OLDEST_DECADE}`, gte: "1900", lte: String(OLDEST_DECADE - 1) });
+  return ranges;
+};
+
+export const YEAR_RANGES = buildYearRanges();
+
+/**
+ * Turns a ?year= value back into { gte, lte }. Parses the value itself rather than
+ * looking it up in YEAR_RANGES, so any well-formed range works, including ones
+ * from an older version of the list. Anything unrecognised means "all years".
+ */
+export const parseYearRange = (value) => {
+  const v = String(value || "");
+  let m;
+  if ((m = v.match(/^before-(\d{4})$/))) return { gte: "1900", lte: String(Number(m[1]) - 1) };
+  if ((m = v.match(/^(\d{4})-(\d{4})$/))) return { gte: m[1], lte: m[2] };
+  if ((m = v.match(/^(\d{4})$/))) return { gte: m[1], lte: m[1] };
+  return { gte: "", lte: "" };
+};
 
 /* TMDB watch-provider IDs, watch_region "US" — curated set of major streaming services. */
 export const PROVIDERS = [

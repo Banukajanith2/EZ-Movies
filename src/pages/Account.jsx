@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Navbar from "../components/Navbar";
 
@@ -23,6 +23,7 @@ import { usePageMeta } from "../hooks/usePageMeta";
 const Account = () => {
   usePageMeta({ title: "My Account" });
   const navigate = useNavigate();
+  const location = useLocation();
   const { currentUser, logout, refreshUser } = useAuth();
 
   // --- Real-time Dynamic Storage Arrays ---
@@ -32,7 +33,10 @@ const Account = () => {
   const [loadingMedia, setLoadingMedia] = useState(true);
 
   // --- Playlist Detail Panel Selection State ---
-  const [selectedPlaylist, setSelectedPlaylist] = useState(null); 
+  // Stored by id and looked up in `playlists`, so edits made inside the open
+  // playlist (removing items) show up on the cards when you go back.
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState(null);
+  const selectedPlaylist = playlists.find((p) => p.id === selectedPlaylistId) || null;
 
   // --- Accordion / Expansion States ---
   const [moviesExpanded, setMoviesExpanded] = useState(false);
@@ -120,7 +124,7 @@ const Account = () => {
 
   const scrollToSection = (elementRef) => {
     if (selectedPlaylist) {
-      setSelectedPlaylist(null);
+      setSelectedPlaylistId(null);
     }
     
     if (elementRef?.current) {
@@ -191,6 +195,11 @@ const Account = () => {
 
   const displayUsername = currentUser?.displayName || currentUser?.email?.split("@")[0] || "User";
 
+  // Logged-out visitors (or anyone who logs out while here) go to the login page,
+  // which sends them back to /account afterwards. AuthProvider renders nothing until
+  // the auth state is known, so this never fires for a user who is still loading.
+  if (!currentUser) return <Navigate to="/login" replace state={{ from: location }} />;
+
   return (
     <div className="min-h-screen bg-brand-bg text-brand-text transition-colors duration-300 pt-28 pb-16 px-4 md:px-8 lg:px-12 max-w-[1600px] mx-auto">
       <Navbar />
@@ -244,10 +253,16 @@ const Account = () => {
             <PlaylistPage 
               playlist={selectedPlaylist} 
               userId={currentUser?.uid} 
-              onBack={() => setSelectedPlaylist(null)}
+              onBack={() => setSelectedPlaylistId(null)}
+              onItemsChange={(updater) =>
+                setPlaylists((prev) =>
+                  prev.map((p) => (p.id === selectedPlaylistId ? { ...p, items: updater(p.items || []) } : p))
+                )
+              }
+              onReload={async () => setPlaylists(await getUserPlaylists(currentUser.uid))}
               onPlaylistDeleted={(deletedId) => {
                 setPlaylists(prev => prev.filter(p => p.id !== deletedId));
-                setSelectedPlaylist(null);
+                setSelectedPlaylistId(null);
               }}
             />
           ) : loadingMedia ? (
@@ -351,7 +366,7 @@ const Account = () => {
                         key={playlist.id || idx} 
                         playlist={playlist} 
                         onClick={() => {
-                          setSelectedPlaylist(playlist);
+                          setSelectedPlaylistId(playlist.id);
                           window.scrollTo({ top: 0, behavior: "smooth" });
                         }}
                       />

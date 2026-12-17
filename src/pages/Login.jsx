@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { auth, googleProvider } from "../firebase/config";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup } from "firebase/auth";
 import Navbar from "../components/Navbar";
@@ -8,6 +9,11 @@ import { usePageMeta } from "../hooks/usePageMeta";
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { currentUser } = useAuth();
+  // Where to go after signing in: the page that sent the user here (e.g. /account), else home
+  const from = location.state?.from;
+  const redirectTo = from ? `${from.pathname}${from.search || ""}` : "/";
   const [isRegistering, setIsRegistering] = useState(false);
   usePageMeta({
     title: isRegistering ? "Create Account" : "Login",
@@ -29,7 +35,7 @@ const Login = () => {
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
-      navigate("/");
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message.replace("Firebase: ", ""));
     } finally {
@@ -42,13 +48,16 @@ const Login = () => {
     setLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
-      navigate("/");
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message.replace("Firebase: ", ""));
     } finally {
       setLoading(false);
     }
   };
+
+  // Already signed in (e.g. opened /login directly): nothing to do here
+  if (currentUser && !loading) return <Navigate to={redirectTo} replace />;
 
   return (
     <div className="min-h-screen bg-brand-bg flex flex-col px-4 relative">

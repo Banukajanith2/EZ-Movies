@@ -24,3 +24,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local-only agent notes
+CLAUDE.md
+
+# Local test screenshots and scripts
+test-screenshots/

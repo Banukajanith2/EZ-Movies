@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom"; // Safe absolute container rendering
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
@@ -183,14 +183,14 @@ const TVPage = () => {
         setSelectedSeason(1);
         setSelectedEpisode(1);
       } catch (error) {
+        // Rendering <Navigate replace> below handles the redirect (see MoviePage)
         console.error("Error fetching TV details:", error);
-        navigate(`/404-Error`);
       } finally {
         setPageLoading(false);
       }
     };
     fetchTVDetails();
-  }, [tvId, navigate]);
+  }, [tvId]);
 
   // 2. Fetch Episode lists when Season changes
   useEffect(() => {
@@ -242,10 +242,9 @@ const TVPage = () => {
     return () => unsubscribe();
   }, [currentUser, tvShow?.id]);
 
-  // Reset server + player when navigating to a different show
+  // The route remounts this page per slug (see KeyedBySlug in main.jsx), so all
+  // state starts fresh for each show; only the scroll position needs resetting.
   useEffect(() => {
-    setActiveServer(0);
-    setShowPlayer(false);
     window.scrollTo({ top: 0 });
   }, [tvId]);
 
@@ -257,10 +256,7 @@ const TVPage = () => {
     );
   }
 
-  if (!tvShow) {
-    navigate(`/404-Error`);
-    return null;
-  }
+  if (!tvShow) return <Navigate to="/404-Error" replace />;
 
   const standardSeasons = tvShow.seasons?.filter((s) => s.season_number > 0) || [];
 

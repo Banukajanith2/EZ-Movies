@@ -1,52 +1,98 @@
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LANGUAGES, RATINGS, YEAR_RANGES, PROVIDERS } from "../constants/filters";
+import { LANGUAGES, RATINGS, YEAR_RANGES, PROVIDERS, parseYearRange } from "../constants/filters";
 
-const SidebarSection = ({ title, children }) => (
-  <div className="py-4 border-b border-brand-text/10 last:border-b-0">
-    <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted mb-3">
-      {title}
-    </h3>
-    {children}
-  </div>
-);
+/* ── Small building blocks ─────────────────────────────────── */
 
-const CheckboxRow = ({ checked, onChange, label }) => (
-  <label className="flex items-center gap-2.5 py-1.5 cursor-pointer select-none group">
-    <span
-      className={`flex-shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-all duration-150 ${
-        checked
-          ? "bg-accent border-accent"
-          : "border-brand-text/25 group-hover:border-accent"
-      }`}
-    >
-      {checked && (
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth={3} className="w-2.5 h-2.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-        </svg>
-      )}
-    </span>
-    <input type="checkbox" className="sr-only" checked={checked} onChange={onChange} />
-    <span className="text-sm text-brand-text truncate">{label}</span>
-  </label>
-);
-
-const Select = ({ value, onChange, children }) => (
-  <select
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    className="w-full bg-brand-bg text-brand-text text-sm rounded-lg px-3 py-2 border border-brand-text/10
-               focus:outline-none focus:border-accent cursor-pointer transition3s"
-  >
-    {children}
-  </select>
+const Chevron = ({ open }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor"
+    className={`fs-chevron ${open ? "is-open" : ""}`} aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+  </svg>
 );
 
 /**
- * Reusable movie/TV discovery filter panel.
+ * Collapsible section. The body animates its height with the grid-rows trick
+ * (0fr ↔ 1fr), so no fixed max-height or inner scrolling is needed.
+ */
+const Section = ({ title, count = 0, defaultOpen = true, children, filterKey }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="fs-section" data-filter={filterKey}>
+      <button type="button" className="fs-section-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="fs-section-title">{title}</span>
+        {count > 0 && <span className="fs-section-count">{count}</span>}
+        <Chevron open={open} />
+      </button>
+      <div className={`fs-collapse ${open ? "is-open" : ""}`}>
+        <div className="fs-collapse-inner">{children}</div>
+      </div>
+    </section>
+  );
+};
+
+const Chip = ({ active, onClick, children }) => (
+  <button type="button" className={`fs-chip ${active ? "is-active" : ""}`} onClick={onClick} aria-pressed={active}>
+    {children}
+  </button>
+);
+
+const CloseIcon = ({ className = "w-3 h-3" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className={className} aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+  </svg>
+);
+
+/** Ratings below 5 are rarely useful as a minimum, so only show them if one is already selected */
+const visibleRatings = (current) =>
+  RATINGS.filter((r) => r.value === "" || Number(r.value) >= 5 || r.value === current);
+
+const NAVBAR_OFFSET = 96; // matches the fixed navbar height (top-24)
+const BOTTOM_GAP = 16;
+
+/**
+ * The rail never scrolls internally, so when it's taller than the window it uses
+ * the "sticky bottom" pattern: `top` becomes negative by the overflow, so the
+ * panel scrolls with the page until its bottom edge reaches the bottom of the
+ * window, then sticks there. When it fits, it simply sticks under the navbar.
+ * Re-measured whenever the panel resizes (sections opening/closing, chips wrapping).
+ */
+const useStickyFit = () => {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const top = Math.min(NAVBAR_OFFSET, window.innerHeight - el.offsetHeight - BOTTOM_GAP);
+      el.style.top = `${top}px`;
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  return ref;
+};
+
+const yearLabel = (value) => {
+  const known = YEAR_RANGES.find((y) => y.value === value);
+  if (known) return known.label;
+  const { gte, lte } = parseYearRange(value);
+  return gte === lte ? gte : `${gte}–${lte}`;
+};
+
+/**
+ * Movie/TV discovery filter panel: a sticky rail on desktop, a slide-in drawer below lg.
  * `categories` is caller-defined so movie and TV pages can offer different presets
  * (e.g. "Upcoming" doesn't map cleanly to a TV concept).
+ * `tone="tv"` switches the panel's accent to the amber used on TV show cards.
  */
 const FilterSidebar = ({
+  tone = "movie",
   categories,
   category,
   onCategoryChange,
@@ -65,118 +111,152 @@ const FilterSidebar = ({
   isOpen,
   onClose,
 }) => {
-  const panel = (
-    <div className="bg-surface border border-brand-text/10 rounded-2xl p-5">
-      <div className="flex items-center justify-between mb-1">
-        <h2 className="text-base font-bold text-brand-text">Filters</h2>
-        <button
-          onClick={onReset}
-          className="text-xs text-accent hover:underline cursor-pointer"
-        >
-          Clear All Filters
-        </button>
+  const railRef = useStickyFit();
+  // Everything that narrows the results (the category is a preset, not a filter)
+  const active = [
+    ...selectedGenres.map((id) => ({
+      key: `g${id}`,
+      label: genres.find((g) => g.id === id)?.name || "Genre",
+      remove: () => onToggleGenre(id),
+    })),
+    ...selectedProviders.map((id) => ({
+      key: `p${id}`,
+      label: PROVIDERS.find((p) => p.id === id)?.name || "Service",
+      remove: () => onToggleProvider(id),
+    })),
+    yearRange && { key: "year", label: yearLabel(yearRange), remove: () => onYearRangeChange("") },
+    rating && { key: "rating", label: `★ ${rating}+`, remove: () => onRatingChange("") },
+    language && {
+      key: "lang",
+      label: LANGUAGES.find((l) => l.code === language)?.label || language.toUpperCase(),
+      remove: () => onLanguageChange(""),
+    },
+  ].filter(Boolean);
+
+  const renderPanel = (inDrawer) => (
+    <div className={`fs-panel ${tone === "tv" ? "fs-tone-tv" : ""}`}>
+      {/* Header */}
+      <div className="fs-head">
+        <h2 className="fs-heading">
+          Filters
+          {active.length > 0 && <span className="fs-head-count">{active.length}</span>}
+        </h2>
+        <div className="flex items-center gap-1">
+          {active.length > 0 && (
+            <button type="button" onClick={onReset} className="fs-clear">Clear all</button>
+          )}
+          {inDrawer && (
+            <button type="button" onClick={onClose} className="fs-close" aria-label="Close filters">
+              <CloseIcon className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <SidebarSection title="Category">
-        <div className="flex flex-col gap-1.5">
-          {categories.map((cat) => (
-            <button
-              key={cat.value}
-              onClick={() => onCategoryChange(cat.value)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold transition-all duration-150 cursor-pointer ${
-                category === cat.value
-                  ? "bg-accent text-white shadow-md"
-                  : "text-brand-text hover:bg-brand-text/5"
-              }`}
-            >
-              <span>{cat.icon}</span>
-              {cat.label}
+      {/* Active filters, each removable */}
+      {active.length > 0 && (
+        <div className="fs-active">
+          {active.map((f) => (
+            <button type="button" key={f.key} className="fs-active-chip" onClick={f.remove} title={`Remove ${f.label}`}>
+              {f.label}
+              <CloseIcon />
             </button>
           ))}
         </div>
-      </SidebarSection>
+      )}
 
-      <SidebarSection title="Genres">
-        <div className="max-h-48 overflow-y-auto custom-scrollbar pr-1">
-          {genres.length === 0 ? (
-            <p className="text-xs text-muted">Loading genres…</p>
-          ) : (
-            genres.map((g) => (
-              <CheckboxRow
-                key={g.id}
-                label={g.name}
-                checked={selectedGenres.includes(g.id)}
-                onChange={() => onToggleGenre(g.id)}
-              />
-            ))
-          )}
-        </div>
-      </SidebarSection>
+      {/* Category presets: a 2×2 grid instead of a tall list */}
+      <div className="fs-cats">
+        {categories.map((cat) => (
+          <button
+            type="button"
+            key={cat.value}
+            onClick={() => onCategoryChange(cat.value)}
+            className={`fs-cat ${category === cat.value ? "is-active" : ""}`}
+            aria-pressed={category === cat.value}
+          >
+            <span className="fs-cat-icon" aria-hidden="true">{cat.icon}</span>
+            <span className="fs-cat-label">{cat.label}</span>
+          </button>
+        ))}
+      </div>
 
-      <SidebarSection title="Streaming On">
-        <div className="max-h-48 overflow-y-auto custom-scrollbar pr-1">
-          {PROVIDERS.map((p) => (
-            <CheckboxRow
-              key={p.id}
-              label={p.name}
-              checked={selectedProviders.includes(p.id)}
-              onChange={() => onToggleProvider(p.id)}
-            />
+      <Section title="Genres" count={selectedGenres.length} filterKey="genres">
+        {genres.length === 0 ? (
+          <p className="text-xs text-muted">Loading genres…</p>
+        ) : (
+          <div className="fs-chips">
+            {genres.map((g) => (
+              <Chip key={g.id} active={selectedGenres.includes(g.id)} onClick={() => onToggleGenre(g.id)}>
+                {g.name}
+              </Chip>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section title="Release year" count={yearRange ? 1 : 0} filterKey="year">
+        <div className="fs-chips">
+          {YEAR_RANGES.map((y) => (
+            <Chip key={y.value || "all"} active={yearRange === y.value} onClick={() => onYearRangeChange(y.value)}>
+              {y.label}
+            </Chip>
           ))}
         </div>
-      </SidebarSection>
+      </Section>
 
-      <SidebarSection title="Language">
-        <Select value={language} onChange={onLanguageChange}>
-          <option value="">All</option>
+      <Section title="Minimum rating" count={rating ? 1 : 0} filterKey="rating">
+        <div className="fs-segment">
+          {visibleRatings(rating).map((r) => (
+            <button
+              type="button"
+              key={r.value || "any"}
+              onClick={() => onRatingChange(r.value)}
+              className={`fs-segment-btn ${rating === r.value ? "is-active" : ""}`}
+              aria-pressed={rating === r.value}
+            >
+              {r.value ? `${r.value}+` : "Any"}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      {/* Less-used sections start collapsed unless they hold an active filter */}
+      <Section title="Streaming on" count={selectedProviders.length} defaultOpen={selectedProviders.length > 0} filterKey="providers">
+        <div className="fs-chips">
+          {PROVIDERS.map((p) => (
+            <Chip key={p.id} active={selectedProviders.includes(p.id)} onClick={() => onToggleProvider(p.id)}>
+              {p.name}
+            </Chip>
+          ))}
+        </div>
+        <p className="fs-note">Availability in the US.</p>
+      </Section>
+
+      <Section title="Original language" count={language ? 1 : 0} defaultOpen={!!language} filterKey="language">
+        <select value={language} onChange={(e) => onLanguageChange(e.target.value)} className="fs-select" aria-label="Original language">
+          <option value="">Any language</option>
           {LANGUAGES.map((l) => (
             <option key={l.code} value={l.code}>{l.label}</option>
           ))}
-        </Select>
-      </SidebarSection>
-
-      <SidebarSection title="Min Rating">
-        <Select value={rating} onChange={onRatingChange}>
-          {RATINGS.map((r) => (
-            <option key={r.value} value={r.value}>{r.label}</option>
-          ))}
-        </Select>
-      </SidebarSection>
-
-      <SidebarSection title="Release Year">
-        <Select value={yearRange} onChange={(v) => onYearRangeChange(Number(v))}>
-          {YEAR_RANGES.map((yr, i) => (
-            <option key={i} value={i}>{yr.label}</option>
-          ))}
-        </Select>
-      </SidebarSection>
+        </select>
+      </Section>
     </div>
   );
 
   return (
     <>
-      {/* Desktop — sticky column, flush to the left edge of the page */}
-      <aside className="hidden lg:block lg:w-64 shrink-0 sticky top-24 left-0 self-start max-h-[calc(100vh-7rem)] overflow-y-auto custom-scrollbar">
-        {panel}
+      {/* Desktop: sticky rail, always shown in full (no inner scrolling) */}
+      <aside ref={railRef} className="fs-rail hidden lg:block" aria-label="Filters">
+        {renderPanel(false)}
       </aside>
 
-      {/* Mobile / tablet — slide-in drawer */}
+      {/* Mobile / tablet: slide-in drawer */}
       {isOpen && createPortal(
-        <div className="fixed inset-0 z-[100] lg:hidden">
+        <div className="fixed inset-0 z-[100] lg:hidden" role="dialog" aria-modal="true" aria-label="Filters">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-          <div className="absolute left-0 top-0 h-full w-[85%] max-w-xs p-3 animate-slide-up">
-            <div className="relative h-full overflow-y-auto custom-scrollbar">
-              <button
-                onClick={onClose}
-                className="absolute -top-1 right-1 z-10 w-8 h-8 rounded-full bg-surface border border-brand-text/10 text-brand-text hover:bg-accent hover:text-white transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                aria-label="Close filters"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-              </button>
-              {panel}
-            </div>
+          <div className="fs-drawer">
+            {renderPanel(true)}
           </div>
         </div>,
         document.body

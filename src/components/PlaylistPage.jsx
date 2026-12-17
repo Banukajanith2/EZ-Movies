@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useMemo } from "react";
 import MovieCard from "./MovieCard";
 import TvCard from "./TvCard";
 import { useToast } from "../context/ToastContext";
@@ -6,16 +6,14 @@ import { db } from "../firebase/config";
 import { doc, deleteDoc, updateDoc, arrayRemove } from "firebase/firestore";
 import { isMovieItem, adaptStoredMediaItem } from "../utils/mediaAdapter";
 
-const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted }) => {
-  const { showToast } = useToast();
-  const [items, setItems] = useState([]);
+/** A movie and a TV show can share a TMDB id, so the type is part of the identity */
+const itemKey = (item) => `${isMovieItem(item) ? "movie" : "tv"}-${item.id}`;
 
-  // Load and sort items: latest added items on top
-  useEffect(() => {
-    if (playlist?.items) {
-      setItems([...playlist.items].reverse());
-    }
-  }, [playlist]);
+const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChange, onReload }) => {
+  const { showToast } = useToast();
+
+  // The parent (Account) owns the playlist data; newest additions first
+  const items = useMemo(() => [...(playlist?.items || [])].reverse(), [playlist]);
 
   // Handle deleting the entire playlist document
   const handleDeletePlaylist = async () => {
@@ -46,8 +44,10 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted }) => {
   const handleRemoveItem = async (itemToRemove) => {
     if (!userId) return showToast("User reference missing.", "error");
 
-    // Snappy UI: Optimistically filter out item from local runtime state right away
-    setItems((prevItems) => prevItems.filter((item) => item.id !== itemToRemove.id));
+    // Optimistic: update the shared playlist state right away. Matching by reference
+    // mirrors arrayRemove, which removes exactly the stored object (not every item
+    // that happens to share its id).
+    onItemsChange?.((prevItems) => prevItems.filter((item) => item !== itemToRemove));
 
     try {
       const playlistRef = doc(db, "users", userId, "playlists", playlist.id);
@@ -56,8 +56,9 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted }) => {
       });
     } catch (error) {
       console.error("Error removing item from playlist array:", error);
-      // Revert local state to keep UI accurate if backend write fails
-      setItems([...playlist.items].reverse());
+      showToast("Couldn't remove that item. Please try again.", "error");
+      // Reload from Firestore so the UI matches what's actually stored
+      onReload?.();
     }
   };
 
@@ -109,12 +110,12 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted }) => {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-6">
-          {items.map((item) => {
+          {items.map((item, index) => {
             const isMovie = isMovieItem(item);
             const adaptedItem = adaptStoredMediaItem(item);
 
             return (
-              <div key={item.id} className="flex flex-col gap-3 group h-full justify-between">
+              <div key={`${itemKey(item)}-${index}`} className="flex flex-col gap-3 group h-full justify-between">
                 <div>
                   {isMovie ? (
                     <MovieCard movie={adaptedItem} />

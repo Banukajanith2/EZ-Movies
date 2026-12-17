@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import { profileSrcSet, srcSet } from "../utils/tmdbImage";
@@ -82,15 +82,15 @@ const PersonPage = () => {
         if (!response.ok) throw new Error("Person fetch failed");
         setPerson(await response.json());
       } catch (error) {
+        // Rendering <Navigate replace> below handles the redirect (see MoviePage)
         console.error("Error fetching person:", error);
-        navigate("/404-Error");
       } finally {
         setLoading(false);
       }
     };
 
     fetchPerson();
-  }, [personId, navigate]);
+  }, [personId]);
 
   if (loading) {
     return (
@@ -100,10 +100,7 @@ const PersonPage = () => {
     );
   }
 
-  if (!person) {
-    navigate("/404-Error");
-    return null;
-  }
+  if (!person) return <Navigate to="/404-Error" replace />;
 
   const age = yearsBetween(person.birthday, person.deathday);
 

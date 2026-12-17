@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
 import Navbar from "../components/Navbar";
@@ -7,7 +7,7 @@ import TvCard from "../components/TvCard";
 import { MovieCardSkeletonGrid } from "../components/MovieCardSkeleton";
 import Footer from "../components/Footer";
 import Pagination from "../components/Pagination";
-import { LANGUAGES, RATINGS, YEAR_RANGES } from "../constants/filters";
+import { LANGUAGES, RATINGS, YEAR_RANGES, parseYearRange } from "../constants/filters";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 /* ── Static filter data ────────────────────────────────────── */
@@ -42,12 +42,53 @@ const FilterSelect = ({ label, value, onChange, children }) => (
   </div>
 );
 
+/* ── URL <-> search state ─────────────────────────────────────
+   The committed search (query, filters, page) lives in the URL, so:
+   - a new navbar search (/search?q=…) re-runs it even when already on this page
+   - Back from a movie restores the exact results and page
+   - a search can be shared as a link */
+const DEFAULT_SORT = "popularity.desc";
+
+const parseParams = (sp) => ({
+  query:         sp.get("q") || "",
+  mediaType:     sp.get("type") === "tv" ? "tv" : "movie",
+  selectedGenre: sp.get("genre") || "",
+  rating:        sp.get("rating") || "",
+  yearRange:     sp.get("year") || "",
+  language:      sp.get("lang") || "",
+  sortBy:        sp.get("sort") || DEFAULT_SORT,
+  page:          Math.max(1, Number(sp.get("page")) || 1),
+});
+
+const buildParams = ({ query, mediaType, selectedGenre, rating, yearRange, language, sortBy, page }) => {
+  const sp = new URLSearchParams();
+  if (query.trim())            sp.set("q", query.trim());
+  if (mediaType !== "movie")   sp.set("type", mediaType);
+  if (selectedGenre)           sp.set("genre", selectedGenre);
+  if (rating)                  sp.set("rating", rating);
+  if (yearRange)               sp.set("year", yearRange);
+  if (language)                sp.set("lang", language);
+  if (sortBy !== DEFAULT_SORT) sp.set("sort", sortBy);
+  if (page > 1)                sp.set("page", String(page));
+  // A bare "Search" click with default filters still needs a marker so it runs
+  if (![...sp.keys()].length)  sp.set("type", mediaType);
+  return sp;
+};
+
 /* ── Main SearchPage ────────────────────────────────────────── */
 const SearchPage = () => {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramsKey = searchParams.toString();
+  const committed = parseParams(searchParams);
 
-  const initialQuery = searchParams.get("q") || "";
-  const [inputValue,    setInputValue]    = useState(initialQuery);
+  // Draft values: what the form shows. They only take effect on "Search".
+  const [inputValue,    setInputValue]    = useState(committed.query);
+  const [mediaType,     setMediaType]     = useState(committed.mediaType);
+  const [selectedGenre, setSelectedGenre] = useState(committed.selectedGenre);
+  const [rating,        setRating]        = useState(committed.rating);
+  const [yearRange,     setYearRange]     = useState(committed.yearRange);
+  const [language,      setLanguage]      = useState(committed.language);
+  const [sortBy,        setSortBy]        = useState(committed.sortBy);
 
   usePageMeta({
     title: inputValue.trim() ? `Search: ${inputValue.trim()}` : "Search",
@@ -55,27 +96,27 @@ const SearchPage = () => {
       "Search across movies and TV shows on EZ Movies — filter by genre, year, rating and language to find something to watch.",
   });
 
-  const [mediaType,     setMediaType]     = useState("movie");
   const [genres,        setGenres]        = useState([]);
-  const [selectedGenre, setSelectedGenre] = useState("");
-  const [rating,        setRating]        = useState("");
-  const [yearRange,     setYearRange]     = useState(0); 
-  const [language,      setLanguage]      = useState("");
-  const [sortBy,        setSortBy]        = useState("popularity.desc");
-
   const [results,       setResults]       = useState([]);
-  const [page,          setPage]          = useState(1);
   const [totalPages,    setTotalPages]    = useState(1);
   const [totalResults,  setTotalResults]  = useState(0);
   const [loading,       setLoading]       = useState(false);
   const [error,         setError]         = useState("");
 
-  const committedRef = useRef(null);
-  const [searchTrigger, setSearchTrigger] = useState(0);
-
-  /* Fetch genres when mediaType changes */
+  /* When the URL changes (navbar search, Back/Forward), sync the form to it */
   useEffect(() => {
-    setSelectedGenre("");
+    const c = parseParams(new URLSearchParams(paramsKey));
+    setInputValue(c.query);
+    setMediaType(c.mediaType);
+    setSelectedGenre(c.selectedGenre);
+    setRating(c.rating);
+    setYearRange(c.yearRange);
+    setLanguage(c.language);
+    setSortBy(c.sortBy);
+  }, [paramsKey]);
+
+  /* Genre list for the selected media type */
+  useEffect(() => {
     const fetchGenres = async () => {
       try {
         const res  = await fetch(`${API_BASE_URL}/genre/${mediaType}/list?language=en-US`, API_OPTIONS);
@@ -86,12 +127,16 @@ const SearchPage = () => {
     fetchGenres();
   }, [mediaType]);
 
-  /* Single fetch effect */
+  /* Single fetch effect, driven by the URL */
   useEffect(() => {
-    if (searchTrigger === 0 || !committedRef.current) return;
+    if (!paramsKey) {
+      setResults([]); setTotalResults(0); setTotalPages(1); setError("");
+      return;
+    }
 
     const { query: q, mediaType: mt, selectedGenre: sg, rating: rt,
-            yearRange: yr, language: lg, sortBy: sb, page: pg } = committedRef.current;
+            yearRange: yr, language: lg, sortBy: sb, page: pg } = parseParams(new URLSearchParams(paramsKey));
+    let cancelled = false; // ignore a slow response once a newer search has started
 
     const run = async () => {
       setLoading(true);
@@ -99,7 +144,7 @@ const SearchPage = () => {
       window.scrollTo({ top: 0, behavior: "smooth" });
       try {
         const resolvedSort = mt === "tv" ? (tvSortMap[sb] || sb) : sb;
-        const yearObj = YEAR_RANGES[yr];
+        const yearObj = parseYearRange(yr);
         let url;
 
         if (q.trim()) {
@@ -128,6 +173,7 @@ const SearchPage = () => {
         const res  = await fetch(url.toString(), API_OPTIONS);
         if (!res.ok) throw new Error("Fetch failed");
         const data = await res.json();
+        if (cancelled) return;
 
         const tagged = (data.results || []).map(item => ({ ...item, media_type: mt }));
         setResults(tagged);
@@ -135,50 +181,39 @@ const SearchPage = () => {
         setTotalResults(data.total_results || 0);
         if (!tagged.length) setError("No results found. Try adjusting your filters.");
       } catch (err) {
+        if (cancelled) return;
         setError("Something went wrong. Please try again.");
         console.error(err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     run();
-  }, [searchTrigger]);
+    return () => { cancelled = true; };
+  }, [paramsKey]);
 
+  // A new search is its own history entry, so Back returns to the previous search
   const handleSearch = () => {
-    committedRef.current = {
-      query: inputValue, mediaType, selectedGenre,
-      rating, yearRange, language, sortBy, page: 1,
-    };
-    setPage(1);
-    setSearchTrigger(t => t + 1);
+    setSearchParams(buildParams({
+      query: inputValue, mediaType, selectedGenre, rating, yearRange, language, sortBy, page: 1,
+    }));
   };
 
+  // Paging replaces the entry, so Back from page 5 leaves search instead of stepping through pages
   const handlePageChange = (newPage) => {
-    if (!committedRef.current) return;
-    committedRef.current = { ...committedRef.current, page: newPage };
-    setPage(newPage);
-    setSearchTrigger(t => t + 1);
+    const next = typeof newPage === "function" ? newPage(committed.page) : newPage;
+    setSearchParams(buildParams({ ...committed, page: next }), { replace: true });
   };
-
-  useEffect(() => {
-    if (!initialQuery) return;
-    committedRef.current = {
-      query: initialQuery, mediaType, selectedGenre,
-      rating, yearRange, language, sortBy, page: 1,
-    };
-    setSearchTrigger(1);
-  }, []);
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter") handleSearch();
   };
 
   const handleReset = () => {
-    committedRef.current = null;
     setInputValue(""); setMediaType("movie"); setSelectedGenre("");
-    setRating(""); setYearRange(0); setLanguage(""); setSortBy("popularity.desc");
-    setPage(1); setResults([]); setTotalResults(0); setError("");
+    setRating(""); setYearRange(""); setLanguage(""); setSortBy(DEFAULT_SORT);
+    setSearchParams({});
   };
 
   return (
@@ -231,7 +266,7 @@ const SearchPage = () => {
           {/* Filter row */}
           <div className="search-filter-row">
 
-            <FilterSelect label="Type" value={mediaType} onChange={setMediaType}>
+            <FilterSelect label="Type" value={mediaType} onChange={(v) => { setMediaType(v); setSelectedGenre(""); }}>
               <option value="movie">Movies</option>
               <option value="tv">TV Shows</option>
             </FilterSelect>
@@ -249,9 +284,9 @@ const SearchPage = () => {
               ))}
             </FilterSelect>
 
-            <FilterSelect label="Year" value={yearRange} onChange={v => setYearRange(Number(v))}>
-              {YEAR_RANGES.map((yr, i) => (
-                <option key={i} value={i}>{yr.label}</option>
+            <FilterSelect label="Year" value={yearRange} onChange={setYearRange}>
+              {YEAR_RANGES.map((yr) => (
+                <option key={yr.value} value={yr.value}>{yr.label}</option>
               ))}
             </FilterSelect>
 
@@ -280,8 +315,8 @@ const SearchPage = () => {
           {!loading && totalResults > 0 && (
             <p className="text-muted text-xs mt-3">
               {totalResults.toLocaleString()} results
-              {committedRef.current?.query && (
-                <span> for <span className="text-brand-text font-medium">"{committedRef.current.query}"</span></span>
+              {committed.query && (
+                <span> for <span className="text-brand-text font-medium">"{committed.query}"</span></span>
               )}
             </p>
           )}
@@ -290,7 +325,7 @@ const SearchPage = () => {
         {/* ── Pagination top ───────────────────────────────── */}
         {!loading && results.length > 0 && (
           <div className="flex justify-center mt-4">
-            <Pagination page={page} setPage={handlePageChange} totalPages={totalPages} />
+            <Pagination page={committed.page} setPage={handlePageChange} totalPages={totalPages} />
           </div>
         )}
 
@@ -319,7 +354,7 @@ const SearchPage = () => {
         {/* ── Pagination bottom ────────────────────────────── */}
         {!loading && results.length > 0 && (
           <div className="flex justify-center mt-4 mb-10">
-            <Pagination page={page} setPage={handlePageChange} totalPages={totalPages} />
+            <Pagination page={committed.page} setPage={handlePageChange} totalPages={totalPages} />
           </div>
         )}
 

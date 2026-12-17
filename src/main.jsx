@@ -5,6 +5,7 @@ import App from './App.jsx';
 import PageLoad from './components/PageLoad.jsx';
 import Spinner from './components/Spinner.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import KeyedBySlug from './components/KeyedBySlug.jsx';
 import { AuthProvider } from './context/AuthContext.jsx'; // 1. Imported the AuthProvider
 import { ToastProvider } from './context/ToastContext.jsx';
 import './index.css';
@@ -19,6 +20,7 @@ const ErrorPage  = lazy(() => import('./pages/404-ErrorPage.jsx'));
 const Login  = lazy(() => import('./pages/Login.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
+
 createRoot(document.getElementById('root')).render(
   <ErrorBoundary>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -32,9 +34,9 @@ createRoot(document.getElementById('root')).render(
                 <Route path='/'           element={<App />} />
                 <Route path='/movies'      element={<MoviesPage />} />
                 <Route path='/tv-shows'    element={<TVShowsPage />} />
-                <Route path='/movie/:slug' element={<MoviePage />} />
-                <Route path='/tv/:slug'    element={<TVPage />} />
-                <Route path='/person/:slug' element={<PersonPage />} />
+                <Route path='/movie/:slug' element={<KeyedBySlug><MoviePage /></KeyedBySlug>} />
+                <Route path='/tv/:slug'    element={<KeyedBySlug><TVPage /></KeyedBySlug>} />
+                <Route path='/person/:slug' element={<KeyedBySlug><PersonPage /></KeyedBySlug>} />
                 <Route path='/search'      element={<SearchPage />} />
                 <Route path='/login'      element={<Login />} />
                 <Route path='/account'    element={<Account />} />

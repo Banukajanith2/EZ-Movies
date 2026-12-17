@@ -671,6 +671,9 @@
 @media (min-width: 768px) { .search-results-grid { grid-template-columns: repeat(4, 1fr); } }
 @media (min-width: 1024px) { .search-results-grid { grid-template-columns: repeat(5, 1fr); } }
 
+/* Browse pages: cards start level with the top of the filter rail (pagination lives below the grid only) */
+.browse-results-grid { @apply mt-0; }
+
 /* ==========================================================================
    SHARED OVERLAY MOTION (dropdowns, modals)
    ========================================================================== */
@@ -1646,3 +1649,117 @@
 .person-portrait img { @apply w-full h-full object-cover; }
 .person-portrait-fallback { @apply text-muted; }
 .person-portrait-fallback svg { @apply w-16 h-16; }
+
+/* ==========================================================================
+   FILTER SIDEBAR (fs-) — Movies / TV Shows browse pages
+   The rail is never scrollable and never clipped: it's always its full height,
+   so the browse row (and the footer after it) grows to fit it. `top` is set
+   by useStickyFit in FilterSidebar.jsx (sticky under the navbar, or "sticky
+   bottom" when the panel is taller than the window).
+   ========================================================================== */
+.fs-rail {
+  @apply sticky top-24 self-start shrink-0 w-72;
+}
+
+.fs-drawer {
+  @apply absolute left-0 top-0 h-full w-[88%] max-w-sm overflow-y-auto;
+  overscroll-behavior: contain;
+  animation: fsDrawerIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fs-drawer .fs-panel { @apply min-h-full rounded-none rounded-r-2xl border-l-0; }
+@keyframes fsDrawerIn { from { transform: translateX(-100%); } to { transform: none; } }
+
+.fs-panel {
+  @apply bg-surface border border-brand-text/10 rounded-2xl px-4 pt-4 pb-2;
+}
+
+/* TV Shows: amber of the TV card badges (.mcn-type-badge-tv = amber-700) for the filter
+   panel (.fs-tone-tv) and any other wrapper (.tone-tv, e.g. the TV pagination).
+   Both variables are overridden: Tailwind's accent utilities read --color-accent, which
+   :root resolves from --accent once, so overriding --accent alone wouldn't reach them. */
+.fs-tone-tv,
+.tone-tv {
+  --accent: var(--color-amber-700);
+  --accent-hover: var(--color-amber-800);
+  --color-accent: var(--color-amber-700);
+  --color-accent-hover: var(--color-amber-800);
+}
+
+/* Header */
+.fs-head { @apply flex items-center justify-between gap-2 pb-3; }
+.fs-heading { @apply flex items-center gap-2 text-base font-bold text-brand-text; }
+.fs-head-count {
+  @apply inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-accent text-white text-[11px] font-bold;
+}
+.fs-clear {
+  @apply text-xs font-semibold text-accent px-2 py-1 rounded-lg hover:bg-accent/10 transition-colors cursor-pointer;
+}
+.fs-close {
+  @apply w-8 h-8 rounded-full flex items-center justify-center text-brand-text bg-brand-text/5 hover:bg-accent hover:text-white transition-colors cursor-pointer;
+}
+
+/* Active filter summary */
+.fs-active { @apply flex flex-wrap gap-1.5 pb-3; }
+.fs-active-chip {
+  @apply inline-flex items-center gap-1.5 pl-2.5 pr-2 py-1 rounded-full text-xs font-medium cursor-pointer
+         bg-accent/15 text-accent border border-accent/30 hover:bg-accent hover:text-white transition-colors;
+}
+
+/* Category presets */
+.fs-cats { @apply grid grid-cols-2 gap-1.5 pb-3 border-b border-brand-text/10; }
+.fs-cat {
+  @apply flex items-center gap-2 px-2.5 py-2 rounded-xl text-[13px] font-semibold text-brand-text cursor-pointer
+         bg-brand-text/[0.04] border border-transparent hover:border-brand-text/15 transition-colors min-w-0;
+}
+.fs-cat.is-active { @apply bg-accent text-white shadow-md shadow-accent/25; }
+.fs-cat-icon { @apply text-sm shrink-0; }
+/* Long labels ("New & Upcoming") wrap to two lines instead of truncating; rows stay equal height */
+.fs-cat-label { @apply text-left leading-tight min-w-0; }
+
+/* Collapsible sections */
+.fs-section { @apply border-b border-brand-text/10 last:border-b-0; }
+.fs-section-head {
+  @apply w-full flex items-center gap-2 py-3 cursor-pointer text-left;
+}
+.fs-section-title { @apply flex-1 text-[11px] font-semibold uppercase tracking-wider text-muted; }
+.fs-section-head:hover .fs-section-title { @apply text-brand-text; }
+.fs-section-count {
+  @apply inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-accent/15 text-accent text-[11px] font-bold;
+}
+.fs-chevron { @apply w-3.5 h-3.5 text-muted transition-transform duration-200; }
+.fs-chevron.is-open { transform: rotate(180deg); }
+
+.fs-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.fs-collapse.is-open { grid-template-rows: 1fr; }
+.fs-collapse-inner { @apply overflow-hidden min-h-0; }
+.fs-collapse.is-open .fs-collapse-inner { @apply pb-3.5; }
+
+/* Toggle chips */
+.fs-chips { @apply flex flex-wrap gap-1.5; }
+.fs-chip {
+  @apply px-2.5 py-1 rounded-full text-[13px] font-medium text-brand-text cursor-pointer
+         bg-brand-text/[0.04] border border-brand-text/10 hover:border-accent/60 transition-colors;
+}
+.fs-chip.is-active { @apply bg-accent border-accent text-white; }
+
+/* Rating segmented control */
+.fs-segment { @apply grid grid-cols-6 gap-1 p-1 rounded-xl bg-brand-text/[0.04] border border-brand-text/10; }
+.fs-segment-btn {
+  @apply py-1.5 rounded-lg text-xs font-semibold text-brand-text cursor-pointer hover:bg-brand-text/5 transition-colors;
+}
+.fs-segment-btn.is-active { @apply bg-accent text-white shadow-sm hover:bg-accent; }
+
+.fs-select {
+  @apply w-full bg-brand-bg text-brand-text text-sm rounded-xl px-3 py-2 border border-brand-text/10
+         focus:outline-none focus:border-accent cursor-pointer;
+}
+.fs-note { @apply text-[11px] text-muted mt-2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fs-collapse, .fs-chevron { transition: none; }
+  .fs-drawer { animation: none; }
+}

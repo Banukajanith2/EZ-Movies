@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Navigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { API_BASE_URL, API_OPTIONS } from "../constants/tmdbapicall";
@@ -201,14 +201,15 @@ const MoviePage = () => {
         const data = await response.json();
         setMovie(data);
       } catch (error) {
+        // Rendering <Navigate replace> below handles the redirect, so the bad URL
+        // is replaced in history and Back doesn't bounce into the 404 again.
         console.error("Error fetching movie details:", error);
-        navigate("/404-Error");
       } finally {
         setPageLoading(false);
       }
     };
     fetchMovieDetails();
-  }, [movieId, navigate]);
+  }, [movieId]);
 
   // 2. Real-time active favorite tracking
   useEffect(() => {
@@ -235,10 +236,9 @@ const MoviePage = () => {
     return () => unsubscribe();
   }, [currentUser, movie?.id]);
 
-  // Reset server selection when movie changes
+  // The route remounts this page per slug (see KeyedBySlug in main.jsx), so all
+  // state starts fresh for each movie; only the scroll position needs resetting.
   useEffect(() => {
-    setActiveServer(0);
-    setShowPlayer(false);
     window.scrollTo({ top: 0 });
   }, [movieId]);
 
@@ -249,10 +249,7 @@ const MoviePage = () => {
       </div>
     );
 
-  if (!movie) {
-    navigate("/404-Error");
-    return null;
-  }
+  if (!movie) return <Navigate to="/404-Error" replace />;
 
   // Data processing for standard uniform payload structure
   const year = movie.release_date ? movie.release_date.split("-")[0] : null;
