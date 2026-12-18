@@ -8,6 +8,7 @@ import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 import SearchResultRow from "./SearchResultRow";
 import NotificationBell from "./NotificationBell";
+import AdminBell from "./AdminBell";
 import DefaultAvatar from "./DefaultAvatar";
 
 // Round profile picture for the navbar: the Google photo, else the default silhouette (B11)
@@ -244,7 +245,12 @@ const Navbar = () => {
               </svg>
           </button>
           {currentUser && (
-            <NotificationBell open={openMenu === "bell"} onOpenChange={(open) => setOpenMenu(open ? "bell" : null)} />
+            // One tray for the round icons (not relative: their panels hang from .navbar-right)
+            <div className="nav-icons">
+              <NotificationBell open={openMenu === "bell"} onOpenChange={(open) => setOpenMenu(open ? "bell" : null)} />
+              {/* Admins only: open problem reports (renders nothing for everyone else) */}
+              <AdminBell open={openMenu === "admin"} onOpenChange={(open) => setOpenMenu(open ? "admin" : null)} />
+            </div>
           )}
           {/* Conditional Auth Layout */}
           {!currentUser ? (

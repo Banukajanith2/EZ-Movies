@@ -13,7 +13,8 @@ import { titlePath } from "../utils/slug";
  * title is checked against TMDB (getReleaseStatus, cached 15 min); again when the tab comes back
  * after 30+ minutes. An update is UNREAD while TMDB shows something newer than the reminder's
  * `seen` value; reading it writes `seen` to Firestore, so read state follows the account.
- * Read updates stay listed for READ_DAYS days.
+ * Read updates stay listed for READ_DAYS days, but only releases that came out AFTER the day the title
+ * was followed (owner: following a show must not list its already-aired latest episode under Updates).
  */
 const READ_DAYS = 14;
 const RECHECK_MS = 30 * 60 * 1000;
@@ -37,6 +38,13 @@ async function mapLimited(items, limit, fn) {
 }
 
 /** The update (bell entry) for one reminder, or null when there's nothing to show. */
+// Local YYYY-MM-DD of the day the title was followed ("" while the server timestamp is pending = today)
+function followedDay(reminder) {
+  const d = typeof reminder.createdAt?.toDate === "function" ? reminder.createdAt.toDate() : null;
+  if (!d) return isoDay();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function buildUpdate(reminder, status) {
   if (!status || status.error) return null;
   const { type, id } = reminder;
@@ -169,8 +177,12 @@ export const RemindersProvider = ({ children }) => {
     const keys = new Set(list.map((r) => keyOf(r.type, r.id)));
     const cutoff = isoDay(-READ_DAYS);
     const updates = following
-      .map((r) => buildUpdate(r, r.status))
-      .filter((u) => u && (u.unread || (u.date && u.date >= cutoff)))
+      .map((r) => {
+        const u = buildUpdate(r, r.status);
+        // Read ones: recent, and released after the day it was followed (else it was never news)
+        return u && (u.unread || (u.date && u.date >= cutoff && u.date > followedDay(r))) ? u : null;
+      })
+      .filter(Boolean)
       .sort((a, b) => (a.unread !== b.unread ? (a.unread ? -1 : 1) : (b.date || "").localeCompare(a.date || "")));
     const unread = updates.filter((u) => u.unread);
     return {

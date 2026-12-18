@@ -47,7 +47,8 @@ export function useLiveCollection(name, enabled, max = 200) {
           setRows(
             snap.docs.map((d) => {
               const a = d.data({ serverTimestamps: "estimate" });
-              return { ...a, id: d.id, createdAt: toDate(a.createdAt), expiresAt: toDate(a.expiresAt) };
+              // id = the document id; a stored `id` field (a report's TMDB id) stays available as tmdbId
+              return { ...a, id: d.id, tmdbId: a.id, createdAt: toDate(a.createdAt), expiresAt: toDate(a.expiresAt) };
             })
           ),
         (error) => {

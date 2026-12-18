@@ -78,7 +78,7 @@ const ReportsTab = ({ reports }) => {
               {list.map((r) => (
                 <tr key={r.id} className={r.status === "resolved" ? "is-resolved" : ""}>
                   <td>
-                    <Link className="adm-table-title" to={`${titlePath(r.type, r.title, r.id)}${r.type === "tv" ? `?season=${r.season}&episode=${r.episode}` : ""}`}>
+                    <Link className="adm-table-title" to={`${titlePath(r.type, r.title, r.tmdbId)}${r.type === "tv" ? `?season=${r.season}&episode=${r.episode}` : ""}`}>
                       {r.title}
                     </Link>
                     <span className="adm-table-sub">

@@ -2109,7 +2109,13 @@
    ========================================================================== */
 /* No pill border/background (owner): just avatar + name + chevron, soft highlight on hover / open */
 .nav-account {
-  @apply flex items-center gap-3 rounded-full py-1 pl-1 pr-2.5 text-sm font-semibold text-brand-text cursor-pointer transition-colors duration-200 hover:bg-brand-text/5;
+  @apply relative flex items-center gap-2.5 rounded-full py-1 pl-1 pr-3 text-sm font-semibold text-brand-text cursor-pointer transition-colors duration-200 hover:bg-brand-text/5;
+}
+/* Hairline between the icon tray and the account button */
+.nav-icons ~ div .nav-account::before {
+  content: "";
+  @apply pointer-events-none absolute -left-2.5 top-1/2 h-5 w-px -translate-y-1/2;
+  background: color-mix(in srgb, var(--brand-text) 14%, transparent);
 }
 .nav-account.is-open { @apply bg-brand-text/5; }
 .nav-account-name { @apply max-w-[9rem] truncate capitalize; }
@@ -2117,8 +2123,8 @@
 
 .nav-avatar {
   /* No overflow-hidden here: the photo is rounded itself, so the status dot below isn't clipped */
-  @apply relative block h-7 w-7 shrink-0 rounded-full;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent);
+  @apply relative block h-8 w-8 shrink-0 rounded-full;
+  box-shadow: 0 0 0 2px var(--brand-bg), 0 0 0 3.5px color-mix(in srgb, var(--accent) 65%, transparent);
 }
 .nav-avatar.is-large { @apply h-10 w-10; }
 .nav-avatar img, .nav-avatar svg { @apply h-full w-full rounded-full object-cover; }
@@ -2126,14 +2132,15 @@
 .nav-account .nav-avatar::after {
   content: "";
   @apply absolute -bottom-px -right-px h-2.5 w-2.5 rounded-full bg-emerald-500;
-  box-shadow: 0 0 0 2px var(--surface);
+  box-shadow: 0 0 0 2px var(--brand-bg);
 }
 
 /* Both menus start right at the navbar's bottom edge (owner: no gap). .navbar-right is vertically
-   centred in the 80px bar (+1px border), so 50% of its height + 41px = y 81 whatever its height. */
+   centred in the 80px bar (+1px border), so 50% of its height + 41px = y 81 whatever its height.
+   +8px: a small gap under the navbar (owner). */
 .nav-account-menu {
   @apply absolute right-0 w-64;
-  top: calc(50% + 41px);
+  top: calc(50% + 49px);
   /* Near-solid like the bell panel: inside the navbar (its own backdrop-filter) a second
      backdrop blur can't see the page, so the translucent .ui-menu look came out washed out */
   background: color-mix(in srgb, var(--surface) 97%, transparent);
@@ -2162,19 +2169,34 @@
 .nav-account-item.is-danger svg { @apply text-red-500; }
 
 .nb { @apply flex items-center; } /* not relative: the panel anchors to .navbar-right */
+/* Icon tray (owner: "more polished"): bell + admin icon share one soft pill; a hairline divides it
+   from the account button. Icons are borderless inside it; the open one gets an accent tint. */
+.nav-icons {
+  @apply flex items-center gap-0.5 rounded-full p-[3px];
+  border: 1px solid color-mix(in srgb, var(--brand-text) 9%, transparent);
+  background: color-mix(in srgb, var(--brand-text) 4%, transparent);
+}
 .nb-bell {
-  @apply relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-brand-text/10 bg-brand-text/5 text-brand-text cursor-pointer transition-colors duration-200 hover:bg-brand-text/10;
+  @apply relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-brand-text/80 cursor-pointer transition-all duration-200;
 }
-.nb-bell svg { @apply h-5 w-5; }
-.nb-bell.is-open { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.nb-bell:hover { @apply text-brand-text; background: color-mix(in srgb, var(--brand-text) 8%, transparent); }
+.nb-bell:active { transform: scale(0.94); }
+.nb-bell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nb-bell svg { @apply h-[19px] w-[19px]; stroke-width: 1.8; }
+.nb-bell.is-open { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .nb-badge {
-  @apply absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white;
-  box-shadow: 0 0 0 2px var(--brand-bg);
+  @apply absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold leading-none text-white tabular-nums;
+  background: linear-gradient(180deg, #fb7185, #e11d48);
+  box-shadow: 0 0 0 2px var(--brand-bg), 0 2px 6px -1px rgba(225, 29, 72, 0.55);
+  transform: translate(30%, -20%);
+  animation: nbBadgePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+@keyframes nbBadgePop { from { transform: translate(30%, -20%) scale(0); } to { transform: translate(30%, -20%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .nb-badge { animation: none; } }
 
 .nb-panel {
   @apply absolute right-0 z-50 flex flex-col rounded-2xl border border-brand-text/10 text-left;
-  top: calc(50% + 41px); /* right under the navbar, same spot as the account menu */
+  top: calc(50% + 49px); /* 8px under the navbar, same spot as the account menu */
   width: min(380px, calc(100vw - 24px));
   max-height: min(560px, calc(100vh - 110px));
   background: color-mix(in srgb, var(--surface) 96%, transparent);
@@ -2184,7 +2206,7 @@
 }
 /* Phones: the bell isn't at the screen edge, so pin the panel to the screen instead of the bell */
 @media (max-width: 639px) {
-  .nb-panel { position: fixed; left: 12px; right: 12px; top: 81px; width: auto; }
+  .nb-panel { position: fixed; left: 12px; right: 12px; top: 89px; width: auto; }
 }
 .nb-head { @apply flex items-center justify-between px-4 pt-3.5 pb-2; }
 .nb-heading { @apply text-sm font-semibold text-brand-text; }
@@ -2546,3 +2568,11 @@
 .adm-setting-icon { @apply text-2xl leading-none; }
 .adm-setting-text { @apply flex min-w-0 flex-1 flex-col gap-1; }
 .adm-setting-text b { @apply flex flex-wrap items-center gap-2 text-sm font-semibold; }
+
+/* Navbar admin icon (AdminBell): open problem reports in the bell's panel */
+.ab-item { @apply items-start; }
+.ab-icon { @apply mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-base; background: color-mix(in srgb, #f43f5e 14%, transparent); }
+.ab-problem { @apply text-[10px] font-bold uppercase tracking-wider text-muted; }
+.ab-problem.is-important { color: #f43f5e; }
+.ab-note { @apply line-clamp-2 break-words text-xs italic text-muted; } /* brief: long notes are cut to 2 lines */
+.ab-all { @apply mx-2 mb-2 rounded-lg py-2 text-center text-xs font-semibold transition-colors duration-150 hover:bg-brand-text/5; color: var(--accent); }
