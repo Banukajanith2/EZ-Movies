@@ -1,0 +1,1 @@
+import{j as o}from"./react-DOmEcRaT.js";import{B as t}from"./BrowsePage-DwMzV--i.js";import"./index-CWUPW1HE.js";import"./swiper-BBco2qfB.js";import"./firebase-qPG-nZw6.js";import"./Pagination-Cqke3VV8.js";import"./MovieCardSkeleton-9o_w1jhQ.js";const x=()=>o.jsx(t,{type:"tv"});export{x as default};
