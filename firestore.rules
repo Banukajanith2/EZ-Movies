@@ -14,6 +14,11 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // Admin accounts (F17). Keep in step with ADMIN_UIDS in src/constants/admin.js.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid in ['ulaO1JVj6sNifgFT6VWVbOtFyeu2'];
+    }
+
     // Keys this write adds or changes (on create: every key)
     function changedKeys() {
       return resource == null
@@ -21,7 +26,7 @@ service cloud.firestore {
         : request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // users/{uid}: { favoriteMovies: number[], favoriteTvShows: number[] }
+    // users/{uid}: { favoriteMovies: number[], favoriteTvShows: number[], readAnnouncements: string[] }
     match /users/{userId} {
       function validIdList(key) {
         return !(key in changedKeys())
@@ -30,9 +35,11 @@ service cloud.firestore {
 
       allow read, delete: if isOwner(userId);
       allow create, update: if isOwner(userId)
-        && changedKeys().hasOnly(['favoriteMovies', 'favoriteTvShows'])
+        && changedKeys().hasOnly(['favoriteMovies', 'favoriteTvShows', 'readAnnouncements'])
         && validIdList('favoriteMovies')
-        && validIdList('favoriteTvShows');
+        && validIdList('favoriteTvShows')
+        && (!('readAnnouncements' in changedKeys())
+            || (request.resource.data.readAnnouncements is list && request.resource.data.readAnnouncements.size() <= 500));
 
       // playlists/{id}: { name, createdAt, items: [{ id, type, title, poster_path, year, rating, language }] }
       match /playlists/{playlistId} {
@@ -110,6 +117,75 @@ service cloud.firestore {
           && validSeen()
           && validTitle();
       }
+    }
+
+    // config/site (F18): admin-controlled settings read by EVERY visitor (also logged out, via the REST API).
+    // { servers: [{ label, movie, tv, enabled }], banner: { id, enabled, text, level, link, linkLabel }, hidden: [{ type, id, title }], updatedAt }
+    match /config/{docId} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && docId == 'site'
+        && request.resource.data.keys().hasOnly(['servers', 'banner', 'hidden', 'updatedAt'])
+        && (!('servers' in request.resource.data)
+            || (request.resource.data.servers is list && request.resource.data.servers.size() <= 50))
+        && (!('hidden' in request.resource.data)
+            || (request.resource.data.hidden is list && request.resource.data.hidden.size() <= 2000))
+        && (!('banner' in request.resource.data) || request.resource.data.banner is map)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // reports/{id} (F18): "Report a problem" from the watch pages. Signed-in users can only create
+    // their own; only admins read them, flip status open <-> resolved, or delete them.
+    match /reports/{reportId} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['type', 'id', 'title', 'season', 'episode', 'server',
+                                                 'problem', 'note', 'uid', 'createdAt', 'status'])
+        && request.resource.data.type in ['movie', 'tv']
+        && request.resource.data.id is int
+        && request.resource.data.title is string && request.resource.data.title.size() <= 300
+        && (!('season' in request.resource.data) || request.resource.data.season is int)
+        && (!('episode' in request.resource.data) || request.resource.data.episode is int)
+        && request.resource.data.server is string && request.resource.data.server.size() <= 60
+        && request.resource.data.problem in ['not-playing', 'wrong-title', 'bad-quality', 'no-subtitles', 'other']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'open';
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['open', 'resolved'];
+    }
+
+    // members/{uid} (F18): one tiny doc per account, ONLY so the admin can count users.
+    // Holds nothing but the join time; favorites, playlists etc. stay private (owner's choice).
+    match /members/{memberId} {
+      allow get: if isOwner(memberId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(memberId)
+        && request.resource.data.keys().hasOnly(['since'])
+        && request.resource.data.since == request.time;
+      allow delete: if isOwner(memberId);
+    }
+
+    // announcements/{id} (F17): sent by an admin, shown in every signed-in user's bell.
+    // { title, message, link, level, createdAt, expiresAt, author }
+    match /announcements/{announcementId} {
+      allow read: if request.auth != null;
+      allow delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'message', 'link', 'level', 'createdAt', 'expiresAt', 'author'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 120
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1 && request.resource.data.message.size() <= 1000
+        && (request.resource.data.link == null
+            || (request.resource.data.link is string && request.resource.data.link.size() <= 500))
+        && request.resource.data.level in ['info', 'important']
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.expiresAt == null
+            || (request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time))
+        && request.resource.data.author == request.auth.uid;
     }
 
   }

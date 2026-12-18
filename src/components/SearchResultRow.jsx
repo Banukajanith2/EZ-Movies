@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { titlePath } from "../utils/slug";
@@ -13,6 +14,7 @@ const STAR =
  */
 const SearchResultRow = ({ item, genreNames = {}, onOpen }) => {
   const navigate = useNavigate();
+  const { isHidden } = useSiteConfig();
   const type = item.media_type === "tv" ? "tv" : "movie";
   const title = type === "tv" ? item.name : item.title;
   const date = type === "tv" ? item.first_air_date : item.release_date;
@@ -40,6 +42,7 @@ const SearchResultRow = ({ item, genreNames = {}, onOpen }) => {
     navigate(titlePath(type, title, item.id));
   };
 
+  if (isHidden(type, item.id)) return null; // hidden in the admin panel (F18)
   return (
     <>
       <div

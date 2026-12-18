@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { useAutoplayInView } from "../hooks/useAutoplayInView";
 import { titlePath } from "../utils/slug";
 import { useMediaActions } from "../hooks/useMediaActions";
@@ -158,7 +159,10 @@ const ENDPOINTS = {
 };
 
 const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comingSoon = false }) => {
-  const [items, setItems] = useState([]);
+  const [allItems, setItems] = useState([]);
+  // Titles hidden in the admin panel (F18) never show
+  const { isHidden } = useSiteConfig();
+  const items = allItems.filter((it) => !isHidden(it.media_type, it.id));
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);

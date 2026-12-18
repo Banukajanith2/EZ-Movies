@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { loadFirestore } from "../firebase/firestore";
 import { FavoritesContext } from "./FavoritesContext";
+import { ensureMember } from "../firebase/useFirestore";
 
 /**
  * One live listener on users/{uid} for the whole app (P2). Before, every card, slider slide
@@ -45,6 +46,11 @@ export const FavoritesProvider = ({ children }) => {
       cancelled = true;
       unsubscribe();
     };
+  }, [uid]);
+
+  // Counted in the admin panel's user number (F18): a members/{uid} doc with only a join time
+  useEffect(() => {
+    if (uid) ensureMember(uid).catch((error) => console.error("Couldn't register member:", error));
   }, [uid]);
 
   const value = useMemo(() => {

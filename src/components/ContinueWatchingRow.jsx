@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import "swiper/css";
@@ -23,7 +24,10 @@ const ContinueWatchingSkeleton = () => (
 
 const ContinueWatchingRow = () => {
   const { currentUser } = useAuth();
-  const [items, setItems] = useState([]);
+  const [allItems, setItems] = useState([]);
+  // Titles hidden in the admin panel (F18) never show
+  const { isHidden } = useSiteConfig();
+  const items = allItems.filter((it) => !isHidden(it.type, it.id));
   const [loading, setLoading] = useState(true);
   const { showToast } = useToast();
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 
 /**
  * Light snowfall for the Christmas season (F15, owner's request).
@@ -8,15 +9,16 @@ import { useEffect, useRef } from "react";
  * ~70 flakes on a wide screen (fewer on phones). requestAnimationFrame pauses on hidden tabs.
  * Flakes are white in dark mode and pale slate in light mode (white on white would be invisible).
  * Over the home hero they fade to HERO_DIM of their opacity (owner: less bright there), eased so
- * crossing the hero's edge is gradual.
+ * crossing the hero's edge is gradual. Never on the admin page (owner).
  */
 const HERO_DIM = 0.45;
 const isSeason = () => new Date().getMonth() === 11; // December
 
 const Snowfall = () => {
   const canvasRef = useRef(null);
+  const { pathname } = useLocation();
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const active = isSeason() && !reduceMotion;
+  const active = isSeason() && !reduceMotion && !pathname.startsWith("/admin");
 
   useEffect(() => {
     if (!active) return;

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { isAdmin } from "../constants/admin";
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { useDebounce } from "../hooks/useDebounce";
@@ -284,6 +285,14 @@ const Navbar = () => {
                     </svg>
                     My account
                   </button>
+                  {isAdmin(currentUser) && (
+                    <button role="menuitem" onClick={() => { navigate("/admin"); setProfileMenuOpen(false); }} className="nav-account-item">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                      </svg>
+                      Admin
+                    </button>
+                  )}
                   <button role="menuitem" onClick={() => { logout(); setProfileMenuOpen(false); }} className="nav-account-item is-danger">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />

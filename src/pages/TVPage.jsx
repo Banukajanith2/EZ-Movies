@@ -1,10 +1,13 @@
 import { useParams, useNavigate, useSearchParams, useLocation, Navigate } from "react-router-dom";
 import { idFromSlug } from "../utils/slug";
-import { SERVERS, savedServerIndex, saveServer } from "../constants/servers";
+import { savedServerLabel, saveServerLabel, serverIndex } from "../constants/servers";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { usePageReady } from "../hooks/usePageReady";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { CreatePlaylistModal } from "../components/AddToPlaylist";
 import TitleDetails from "../components/TitleDetails";
+import TitleUnavailable from "../components/TitleUnavailable";
+import ReportProblem from "../components/ReportProblem";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { APPEND_QUERY, seedAppended, tmdbJson } from "../utils/tmdbFetch";
@@ -62,7 +65,16 @@ const TVPage = () => {
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
   // Server Selection
-  const [activeServer, setActiveServer] = useState(savedServerIndex); // last-used server
+  // Servers come from the admin-editable site config (F18); the active one is kept by label
+  const { servers: liveServers, isHidden, ready: configReady } = useSiteConfig();
+  // Once playing, the list is frozen for this page, so an admin turning a server off (or the
+  // 10-minute config refresh) can't switch the player to another server mid-video (F18)
+  const [playbackServers, setPlaybackServers] = useState(null);
+  const SERVERS = playbackServers || liveServers;
+  const [activeLabel, setActiveLabel] = useState(savedServerLabel); // last-used server
+  const activeServer = serverIndex(SERVERS, activeLabel);
+  // The list only comes from Firestore (owner, F18): empty on a first visit until it loads, or if it can't load
+  const current = SERVERS[activeServer] || null;
   // Bumped to force-remount the iframe when the user asks for a reload
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -254,6 +266,7 @@ const TVPage = () => {
   }
 
   if (!tvShow) return <Navigate to="/404-Error" replace />;
+  if (isHidden("tv", tvShow.id)) return <TitleUnavailable title={tvShow.name} />; // hidden in the admin panel (F18)
 
   const standardSeasons = tvShow.seasons?.filter((s) => s.season_number > 0) || [];
 
@@ -330,7 +343,10 @@ const TVPage = () => {
   ].filter((fact) => fact.value);
 
   // Recording to Continue Watching happens in the effect above
-  const handlePlayClick = () => setShowPlayer(true);
+  const handlePlayClick = () => {
+    setPlaybackServers((list) => list || (liveServers.length ? liveServers : null));
+    setShowPlayer(true);
+  };
   // "Play" in the details block: start the player and bring it into view
   const startFromDetails = () => {
     handlePlayClick();
@@ -338,8 +354,9 @@ const TVPage = () => {
   };
 
   const handleServerChange = (index) => {
-    setActiveServer(index);
-    saveServer(index);
+    if (!SERVERS[index]) return;
+    setActiveLabel(SERVERS[index].label);
+    saveServerLabel(SERVERS[index].label);
     if (!showPlayer) handlePlayClick();
   };
 
@@ -414,15 +431,29 @@ const TVPage = () => {
 
           <div className="wp-stage-main wp-rise" style={{ "--d": "0.06s" }}>
             <div className="wp-player" ref={playerRef}>
-              {showPlayer ? (
+              {showPlayer && current ? (
                 <iframe
                   key={`${activeServer}-${selectedSeason}-${selectedEpisode}-${reloadKey}`}
                   className="wp-frame"
-                  src={SERVERS[activeServer].tv(tvShow.id, selectedSeason, selectedEpisode)}
-                  title={`${tvShow.name} S${selectedSeason}E${selectedEpisode} — ${SERVERS[activeServer].label}`}
+                  src={current.tv(tvShow.id, selectedSeason, selectedEpisode)}
+                  title={`${tvShow.name} S${selectedSeason}E${selectedEpisode} — ${(current?.label || "—")}`}
                   referrerPolicy="origin"
                   allowFullScreen
                 />
+              ) : showPlayer ? (
+                <div className="wp-noserver" role="status">
+                  {configReady ? (
+                    <>
+                      <b>No sources available right now</b>
+                      <span>Please try again in a little while.</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="wp-noserver-spin" aria-hidden="true" />
+                      <span>Loading sources…</span>
+                    </>
+                  )}
+                </div>
               ) : (
                 <div
                   className="wp-preview"
@@ -529,6 +560,7 @@ const TVPage = () => {
                       <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
                     </svg>
                   </button>
+                  <ReportProblem item={{ type: "tv", id: tvShow.id, title: tvShow.name, season: selectedSeason, episode: selectedEpisode }} server={(current?.label || "—")} />
                   <button
                     className="wp-ghost-btn"
                     onClick={() => setShowShortcuts(true)}

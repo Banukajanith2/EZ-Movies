@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { useAutoplayInView } from "../hooks/useAutoplayInView";
 import { titlePath } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
@@ -103,7 +104,10 @@ const HeroSlideItem = ({ item, handleWatch, warm, priority }) => {
 
 // ── MAIN CAROUSEL CONTAINER COMPONENT ────────────────────────────────────────
 const HeroCarousel = () => {
-  const [items, setItems] = useState([]);
+  const [allItems, setItems] = useState([]);
+  // Titles hidden in the admin panel (F18) never show
+  const { isHidden } = useSiteConfig();
+  const items = allItems.filter((it) => !isHidden(it.media_type || (it.title ? "movie" : "tv"), it.id));
   const [failed, setFailed] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   // Home's main content: the intro splash waits for the hero (P1)

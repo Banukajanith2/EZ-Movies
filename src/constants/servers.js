@@ -1,90 +1,49 @@
 /**
- * Streaming servers (third-party embed providers), shared by MoviePage and TVPage (D3).
- * One entry per provider: `movie(id)` and `tv(id, season, episode)` build the embed URLs.
- * They're tried in order: if one is down, the user picks another (S on the keyboard = next).
- * These domains change or die often; most updates to this project are edits to this list.
+ * Streaming servers (third-party embed providers), shared by MoviePage and TVPage.
+ *
+ * The list is NOT in the code (owner, F18): it lives in Firestore (config/site.servers), is edited in
+ * the admin panel (Servers tab) and reaches every visitor through SiteConfigProvider. Each entry is
+ * { label, movie, tv, enabled } with URL templates using {id} (TMDB id), {season} and {episode}.
+ * Before the list has loaded (first visit) or if it can't be loaded, there are no servers and the
+ * watch pages say so.
  */
-export const SERVERS = [
-  {
-    label: "VidSrc",
-    movie: (id) => `https://vidsrc.mov/embed/movie/${id}`,
-    tv: (id, s, e) => `https://vidsrc.mov/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "EmbosTop",
-    movie: (id) => `https://embos.top/movie/?mid=${id}`,
-    tv: (id, s, e) => `https://embos.top/tv/?mid=${id}&s=${s}&e=${e}`,
-  },
-  {
-    label: "VidSrc 2",
-    movie: (id) => `https://vidsrc.to/embed/movie/${id}`,
-    tv: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidKing",
-    movie: (id) => `https://www.vidking.net/embed/movie/${id}`,
-    tv: (id, s, e) => `https://www.vidking.net/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "2Embed",
-    movie: (id) => `https://www.2embed.cc/embed/${id}`,
-    tv: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
-  },
-  {
-    label: "MultiEmbed",
-    movie: (id) => `https://multiembed.mov/?video_id=${id}&tmdb=1`,
-    tv: (id, s, e) => `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`,
-  },
-  {
-    label: "VidPlus",
-    movie: (id) => `https://player.vidplus.to/embed/movie/${id}`,
-    tv: (id, s, e) => `https://player.vidplus.to/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "Vid Easy",
-    movie: (id) => `https://player.videasy.net/movie/${id}`,
-    tv: (id, s, e) => `https://player.videasy.net/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidLink",
-    movie: (id) => `https://vidlink.pro/movie/${id}`,
-    tv: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidFast",
-    movie: (id) => `https://vidfast.pro/movie/${id}`,
-    tv: (id, s, e) => `https://vidfast.pro/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidCore",
-    movie: (id) => `https://vidcore.org/embed/movie/${id}`,
-    tv: (id, s, e) => `https://vidcore.org/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    label: "VidSrc PM",
-    movie: (id) => `https://vidsrc.pm/embed/movie/${id}`,
-    tv: (id, s, e) => `https://vidsrc.pm/embed/tv/${id}/${s}/${e}`,
-  },
-];
+
+const fill = (template, values) =>
+  template.replace(/\{(id|season|episode)\}/g, (_, key) => encodeURIComponent(values[key]));
+
+/** Template entry -> { label, movie(id), tv(id, s, e) } as the watch pages use it. */
+export const buildServer = (t) => ({
+  label: t.label,
+  movie: (id) => fill(t.movie, { id }),
+  tv: (id, season, episode) => fill(t.tv, { id, season, episode }),
+});
+
+/** The servers users see: the enabled, well-formed entries of `templates`. */
+export const activeServers = (templates) =>
+  (Array.isArray(templates) ? templates : [])
+    .filter((t) => t && t.enabled !== false && t.label && t.movie && t.tv)
+    .map(buildServer);
 
 /* Last-used server, remembered in this browser (shared by movie and TV pages).
-   Stored by label, not index, so reordering or removing entries above can't point it at the
+   Stored by label, not index, so reordering, disabling or removing servers can't point it at the
    wrong provider; a label that no longer exists falls back to the first server. */
 const SERVER_KEY = "ezm.server";
 
-export function savedServerIndex() {
+export function savedServerLabel() {
   try {
-    const i = SERVERS.findIndex((s) => s.label === localStorage.getItem(SERVER_KEY));
-    return i === -1 ? 0 : i;
+    return localStorage.getItem(SERVER_KEY) || "";
   } catch {
-    return 0; // storage blocked (privacy mode, embedded webview)
+    return ""; // storage blocked (privacy mode, embedded webview)
   }
 }
 
-export function saveServer(index) {
+export function saveServerLabel(label) {
   try {
-    localStorage.setItem(SERVER_KEY, SERVERS[index].label);
+    localStorage.setItem(SERVER_KEY, label);
   } catch {
     /* not saved: the choice still applies to this page */
   }
 }
+
+/** Index of `label` in `servers`, or 0. */
+export const serverIndex = (servers, label) => Math.max(0, servers.findIndex((s) => s.label === label));

@@ -10,6 +10,9 @@ import { AuthProvider } from './context/AuthProvider.jsx'; // 1. Imported the Au
 import { ToastProvider } from './context/ToastProvider.jsx';
 import { FavoritesProvider } from './context/FavoritesProvider.jsx';
 import { RemindersProvider } from './context/RemindersProvider.jsx';
+import { AnnouncementsProvider } from './context/AnnouncementsProvider.jsx';
+import { SiteConfigProvider } from './context/SiteConfigProvider.jsx';
+import SiteBanner from './components/SiteBanner.jsx';
 import Snowfall from './components/Snowfall.jsx';
 import './index.css';
 
@@ -22,16 +25,20 @@ const PersonPage = lazy(() => import('./pages/PersonPage.jsx'));
 const ErrorPage  = lazy(() => import('./pages/404-ErrorPage.jsx'));
 const Login  = lazy(() => import('./pages/Login.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
 
 createRoot(document.getElementById('root')).render(
   <ErrorBoundary>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <SiteConfigProvider>
       <AuthProvider> {/* 2. Wrapped the app inside the Auth Context */}
         <FavoritesProvider>
         <RemindersProvider>
+        <AnnouncementsProvider>
         <ToastProvider>
           <Snowfall />
+          <SiteBanner />
           <PageLoad>
             {/* Without a fallback, navigating to any lazy route renders nothing
                 until its chunk lands. */}
@@ -46,15 +53,18 @@ createRoot(document.getElementById('root')).render(
                 <Route path='/search'      element={<SearchPage />} />
                 <Route path='/login'      element={<Login />} />
                 <Route path='/account'    element={<Account />} />
+                <Route path='/admin'      element={<AdminPage />} />
                 <Route path='/404-Error'   element={<ErrorPage />} />
                 <Route path='*'            element={<ErrorPage />} />
               </Routes>
             </Suspense>
           </PageLoad>
         </ToastProvider>
+        </AnnouncementsProvider>
         </RemindersProvider>
         </FavoritesProvider>
       </AuthProvider>
+      </SiteConfigProvider>
     </BrowserRouter>
   </ErrorBoundary>
 );

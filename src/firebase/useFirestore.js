@@ -215,3 +215,98 @@ export const setEpisodesWatched = async (userId, showId, codes, watched) => {
     { merge: true }
   );
 };
+
+/**
+ * ANNOUNCEMENTS (F17): announcements/{autoId} = { title, message, link, level, createdAt, expiresAt, author }.
+ * Every signed-in user can read them; only admins (isAdmin() in firestore.rules) can create or delete.
+ * Read state lives on the user doc: users/{uid}.readAnnouncements = [announcementId, ...].
+ */
+export const sendAnnouncement = async (adminUid, { title, message, link, level, expiresAt }) => {
+  const { fs, db } = await loadFirestore();
+  return fs.addDoc(fs.collection(db, "announcements"), {
+    title,
+    message,
+    link: link || null,
+    level,
+    expiresAt: expiresAt || null, // a Date (stored as a Timestamp) or null = never
+    createdAt: fs.serverTimestamp(),
+    author: adminUid,
+  });
+};
+
+export const deleteAnnouncement = async (id) => {
+  const { fs, db } = await loadFirestore();
+  await fs.deleteDoc(fs.doc(db, "announcements", id));
+};
+
+/** Adds ids to the read list; with `replaceWith`, writes that whole list instead (prunes old ids). */
+export const markAnnouncementsRead = async (userId, ids, replaceWith = null) => {
+  const { fs, db } = await loadFirestore();
+  await fs.setDoc(
+    fs.doc(db, "users", userId),
+    { readAnnouncements: replaceWith || fs.arrayUnion(...ids) },
+    { merge: true }
+  );
+};
+
+/** SITE CONFIG (F18): admin-only write of config/site (servers, banner, hidden). Merges the given fields. */
+export const saveSiteConfig = async (fields) => {
+  const { fs, db } = await loadFirestore();
+  await fs.setDoc(fs.doc(db, "config", "site"), { ...fields, updatedAt: fs.serverTimestamp() }, { merge: true });
+};
+
+/** REPORTS (F18): a signed-in user's "Report a problem". Throws on failure. */
+export const sendReport = async (userId, report) => {
+  const { fs, db } = await loadFirestore();
+  return fs.addDoc(fs.collection(db, "reports"), {
+    ...report,
+    uid: userId,
+    status: "open",
+    createdAt: fs.serverTimestamp(),
+  });
+};
+
+export const setReportStatus = async (id, status) => {
+  const { fs, db } = await loadFirestore();
+  await fs.updateDoc(fs.doc(db, "reports", id), { status });
+};
+
+export const deleteReport = async (id) => {
+  const { fs, db } = await loadFirestore();
+  await fs.deleteDoc(fs.doc(db, "reports", id));
+};
+
+/**
+ * MEMBERS (F18): makes sure users/{uid} has a members/{uid} doc ({ since } only) so the admin can count
+ * accounts without reading anyone's data. Runs once per browser + account (localStorage flag).
+ */
+export const ensureMember = async (userId) => {
+  const flag = `ezm.member.${userId}`;
+  try {
+    if (localStorage.getItem(flag)) return;
+  } catch {
+    /* no storage: check Firestore every time */
+  }
+  const { fs, db } = await loadFirestore();
+  const ref = fs.doc(db, "members", userId);
+  const snap = await fs.getDoc(ref);
+  if (!snap.exists()) await fs.setDoc(ref, { since: fs.serverTimestamp() });
+  try {
+    localStorage.setItem(flag, "1");
+  } catch {
+    /* fine */
+  }
+};
+
+/** Admin overview numbers (F18). Counts only, no user data is read. */
+export const getAdminCounts = async () => {
+  const { fs, db } = await loadFirestore();
+  const monthAgo = new Date(Date.now() - 30 * 86400000);
+  const count = async (q) => (await fs.getCountFromServer(q)).data().count;
+  const [members, newMembers, openReports] = await Promise.all([
+    count(fs.collection(db, "members")),
+    count(fs.query(fs.collection(db, "members"), fs.where("since", ">=", monthAgo))),
+    count(fs.query(fs.collection(db, "reports"), fs.where("status", "==", "open"))),
+  ]);
+  return { members, newMembers, openReports };
+};

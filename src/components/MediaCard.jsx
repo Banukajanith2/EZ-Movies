@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { useSiteConfig } from "../context/SiteConfigContext";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { srcSet } from "../utils/tmdbImage";
@@ -31,6 +32,7 @@ const TYPES = {
  */
 const MediaCard = ({ type, item, className = "", resume = null }) => {
   const navigate = useNavigate();
+  const { isHidden } = useSiteConfig();
   const t = TYPES[type] || TYPES.movie;
   const { id, vote_average, poster_path, original_language } = item;
   const title = type === "tv" ? item.name : item.title;
@@ -54,6 +56,7 @@ const MediaCard = ({ type, item, className = "", resume = null }) => {
     language: lang,
   });
 
+  if (isHidden(type, id)) return null; // hidden in the admin panel (F18)
   return (
     <>
       <div className={`movie-card-new relative ${className}`} onClick={handleClick}>
