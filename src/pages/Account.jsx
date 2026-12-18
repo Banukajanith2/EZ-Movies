@@ -353,6 +353,9 @@ const Account = () => {
                 onItemsChange={(updater) =>
                   setPlaylists((prev) => prev.map((p) => (p.id === selectedPlaylistId ? { ...p, items: updater(p.items || []) } : p)))
                 }
+                onPatch={(fields) =>
+                  setPlaylists((prev) => prev.map((p) => (p.id === selectedPlaylistId ? { ...p, ...fields } : p)))
+                }
                 onReload={async () => setPlaylists(await getUserPlaylists(currentUser.uid))}
                 onPlaylistDeleted={(deletedId) => {
                   setPlaylists((prev) => prev.filter((p) => p.id !== deletedId));

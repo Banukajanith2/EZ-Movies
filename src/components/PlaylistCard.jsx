@@ -2,6 +2,7 @@ const PlaylistCard = ({
   playlist: {
     name,
     items = [],
+    shareId,
   },
   className = "",
   onClick,
@@ -26,7 +27,7 @@ const PlaylistCard = ({
 
         {/* Updated: Uses theme-aware brand colors */}
         <span className="mcn-type-badge bg-brand-primary/90 text-white border-none">
-          Playlist
+          {shareId ? "Shared" : "Playlist"}
         </span>
       </div>
 

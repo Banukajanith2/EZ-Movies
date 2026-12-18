@@ -41,7 +41,8 @@ service cloud.firestore {
         && (!('readAnnouncements' in changedKeys())
             || (request.resource.data.readAnnouncements is list && request.resource.data.readAnnouncements.size() <= 500));
 
-      // playlists/{id}: { name, createdAt, items: [{ id, type, title, poster_path, year, rating, language }] }
+      // playlists/{id}: { name, createdAt, items: [{ id, type, title, poster_path, year, rating, language }],
+      //                  shareId (F22: id of its public copy in sharedPlaylists, or null) }
       match /playlists/{playlistId} {
         function validName(name) {
           return name is string && name.size() >= 1 && name.size() <= 80;
@@ -57,9 +58,12 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time
           && validItems(request.resource.data.items);
         allow update: if isOwner(userId)
-          && changedKeys().hasOnly(['name', 'items'])
+          && changedKeys().hasOnly(['name', 'items', 'shareId'])
           && (!('name' in changedKeys()) || validName(request.resource.data.name))
-          && (!('items' in changedKeys()) || validItems(request.resource.data.items));
+          && (!('items' in changedKeys()) || validItems(request.resource.data.items))
+          && (!('shareId' in changedKeys())
+              || request.resource.data.shareId == null
+              || (request.resource.data.shareId is string && request.resource.data.shareId.size() <= 40));
       }
 
       // continueWatching/{type-id}: the playlist item shape + updatedAt (+ season/episode for TV)
@@ -158,6 +162,34 @@ service cloud.firestore {
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['open', 'resolved'];
+    }
+
+    // sharedPlaylists/{shareId} (F22): the PUBLIC copy of one shared playlist.
+    // { ownerUid, playlistId, ownerName, name, items, updatedAt }
+    // Anyone with the link can open it (also logged out); nobody can list them.
+    // Only the owner creates / updates / deletes it; ownerUid and playlistId never change.
+    match /sharedPlaylists/{shareId} {
+      function validCopy() {
+        let d = request.resource.data;
+        return d.name is string && d.name.size() >= 1 && d.name.size() <= 80
+          && d.items is list && d.items.size() <= 500
+          && (d.ownerName == null || (d.ownerName is string && d.ownerName.size() <= 80))
+          && d.updatedAt == request.time;
+      }
+
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && shareId.size() >= 12 && shareId.size() <= 40
+        && request.resource.data.keys().hasOnly(['ownerUid', 'playlistId', 'ownerName', 'name', 'items', 'updatedAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.playlistId is string
+        && validCopy();
+      allow update: if request.auth != null
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerName', 'name', 'items', 'updatedAt'])
+        && validCopy();
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
 
     // members/{uid} (F18): one tiny doc per account, ONLY so the admin can count users.

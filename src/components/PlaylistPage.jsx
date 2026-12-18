@@ -1,44 +1,123 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import MovieCard from "./MovieCard";
 import TvCard from "./TvCard";
 import { useToast } from "../context/ToastContext";
-import { deletePlaylist, removeItemFromPlaylist } from "../firebase/useFirestore";
+import {
+  deletePlaylist,
+  removeItemFromPlaylist,
+  renamePlaylist,
+  sharePlaylist,
+  unsharePlaylist,
+  sharedPlaylistUrl,
+} from "../firebase/useFirestore";
 import { isMovieItem, adaptStoredMediaItem } from "../utils/mediaAdapter";
 
 /** A movie and a TV show can share a TMDB id, so the type is part of the identity */
 const itemKey = (item) => `${isMovieItem(item) ? "movie" : "tv"}-${item.id}`;
 
-const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChange, onReload }) => {
+const NAME_MAX = 80; // same cap as firestore.rules
+
+/**
+ * One playlist, opened inline on the Account page. The parent (Account) owns the data:
+ * `onItemsChange(updater)` for the items, `onPatch(fields)` for name / shareId (F22).
+ */
+const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChange, onPatch, onReload }) => {
   const { showToast } = useToast();
 
-  // The parent (Account) owns the playlist data; newest additions first
+  // Newest additions first
   const items = useMemo(() => [...(playlist?.items || [])].reverse(), [playlist]);
 
-  // Handle deleting the entire playlist document
+  // ── Rename (F22) ──
+  const [editing, setEditing] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const startRename = () => {
+    setDraftName(playlist.name);
+    setEditing(true);
+  };
+
+  const saveRename = async (e) => {
+    e?.preventDefault();
+    const name = draftName.trim().slice(0, NAME_MAX);
+    if (!name || name === playlist.name) return setEditing(false);
+    setSavingName(true);
+    try {
+      await renamePlaylist(userId, playlist.id, name);
+      onPatch?.({ name });
+      setEditing(false);
+      showToast("Playlist renamed.");
+    } catch (error) {
+      console.error("Error renaming playlist:", error);
+      showToast("Couldn't rename the playlist. Please try again.", "error");
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  // ── Share (F22) ──
+  const [sharing, setSharing] = useState(false); // a share / unshare request is running
+  const shareUrl = playlist.shareId ? sharedPlaylistUrl(playlist.shareId) : null;
+
+  const handleShare = async () => {
+    setSharing(true);
+    try {
+      const shareId = await sharePlaylist(userId, playlist);
+      onPatch?.({ shareId });
+      // The browser may refuse the copy here (window not focused, or Safari after the await): sharing still worked
+      const copied = await copyLink(sharedPlaylistUrl(shareId), "Sharing on. Link copied.", false);
+      if (!copied) showToast("Sharing on. Use Copy link below to copy it.");
+    } catch (error) {
+      console.error("Error sharing playlist:", error);
+      showToast("Couldn't share the playlist. Please try again.", "error");
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const handleUnshare = async () => {
+    if (!window.confirm("Stop sharing? The link will stop working for everyone who has it.")) return;
+    setSharing(true);
+    try {
+      await unsharePlaylist(userId, playlist);
+      onPatch?.({ shareId: null });
+      showToast("Sharing turned off.");
+    } catch (error) {
+      console.error("Error unsharing playlist:", error);
+      showToast("Couldn't turn sharing off. Please try again.", "error");
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  /** Copies the link; returns whether it worked. `reportError` false = the caller handles a failure. */
+  const copyLink = async (url = shareUrl, message = "Link copied.", reportError = true) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(message);
+      return true;
+    } catch {
+      if (reportError) showToast("Couldn't copy. Select the link and copy it yourself.", "error");
+      return false;
+    }
+  };
+
+  // ── Delete / remove ──
   const handleDeletePlaylist = async () => {
     if (!userId) return showToast("User reference missing.", "error");
-
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete the entire "${playlist.name}" playlist?`
-    );
-    
-    if (!confirmDelete) return;
+    const note = playlist.shareId ? " Its share link will stop working too." : "";
+    if (!window.confirm(`Delete the playlist "${playlist.name}"?${note}`)) return;
 
     try {
       await deletePlaylist(userId, playlist.id);
-      
-      if (onPlaylistDeleted) {
-        onPlaylistDeleted(playlist.id);
-      } else {
-        onBack();
-      }
+      if (onPlaylistDeleted) onPlaylistDeleted(playlist.id);
+      else onBack();
     } catch (error) {
       console.error("Error deleting playlist document:", error);
       showToast("Failed to delete the playlist. Please try again.", "error");
     }
   };
 
-  // Handle removing a single item from the items array
   const handleRemoveItem = async (itemToRemove) => {
     if (!userId) return showToast("User reference missing.", "error");
 
@@ -57,72 +136,114 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChan
     }
   };
 
-  // Safe Date Formatting parser for Firestore timestamps or fallback strings
+  // Firestore timestamp (or fallback string) -> readable date
   const displayDate = playlist?.createdAt?.seconds
     ? new Date(playlist.createdAt.seconds * 1000).toLocaleDateString(undefined, {
         year: "numeric",
         month: "long",
         day: "numeric",
       })
-    : playlist?.createdAt || "N/A";
+    : null;
 
   return (
-    <div className="w-full animate-fadeIn pb-12">
-      
-      {/* ─── HEADER ROW (Title, Info & Main Actions) ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div className="flex items-start gap-3">
-          <button 
-            onClick={onBack}
-            className="mt-1 p-1.5 hover:bg-accent rounded-2xl text-muted hover:text-white transition-all cursor-pointer shadow-md"
-            title="Back to Dashboard"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
-            </svg>
-          </button>
-          
-          <div>
-            <p className="text-2xl lg:text-3xl font-bold tracking-wide text-brand-text">{playlist.name}</p>
-            <p className="text-xs text-muted mt-1.5 font-medium tracking-normal">
-              Created: {displayDate} <span className="mx-2 text-brand-text/20">•</span> {items.length} Items
-            </p>
-          </div>
+    <div className="w-full animate-fadeIn pb-4">
+      {/* ─── Header: back, name (rename), meta, actions ─── */}
+      <div className="pl-head">
+        <button type="button" onClick={onBack} className="pl-back" title="Back to playlists" aria-label="Back to playlists">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
+          </svg>
+        </button>
+
+        <div className="pl-head-text">
+          {editing ? (
+            <form className="pl-rename" onSubmit={saveRename}>
+              <input
+                className="acc-input pl-rename-input"
+                value={draftName}
+                maxLength={NAME_MAX}
+                autoFocus
+                aria-label="Playlist name"
+                onChange={(e) => setDraftName(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+                disabled={savingName}
+              />
+              <button type="submit" className="acc-btn acc-btn-primary" disabled={savingName || !draftName.trim()}>
+                {savingName ? "Saving…" : "Save"}
+              </button>
+              <button type="button" className="acc-btn pl-btn" onClick={() => setEditing(false)} disabled={savingName}>
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="pl-title-row">
+              <h2 className="pl-title">{playlist.name}</h2>
+              <button type="button" className="pl-icon-btn" onClick={startRename} title="Rename playlist" aria-label="Rename playlist">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+            </div>
+          )}
+          <p className="pl-meta">
+            {items.length} {items.length === 1 ? "title" : "titles"}
+            {displayDate && <> <span aria-hidden="true">·</span> Created {displayDate}</>}
+            {playlist.shareId && <> <span aria-hidden="true">·</span> <span className="pl-shared-tag">Shared</span></>}
+          </p>
         </div>
 
-        <button
-          onClick={handleDeletePlaylist}
-          className="bg-red-500 hover:bg-red-600 text-white text-xs lg:text-sm font-semibold px-5 py-2.5 rounded-xl transition-all shadow-lg shadow-red-500/10 active:scale-[0.98] cursor-pointer shrink-0 sm:self-center"
-        >
-          Delete Playlist
-        </button>
+        <div className="pl-actions">
+          {!playlist.shareId && (
+            <button type="button" className="acc-btn acc-btn-primary" onClick={handleShare} disabled={sharing}>
+              <ShareIcon />
+              {sharing ? "Sharing…" : "Share"}
+            </button>
+          )}
+          <button type="button" className="acc-btn acc-btn-danger" onClick={handleDeletePlaylist}>
+            Delete
+          </button>
+        </div>
       </div>
 
-      {/* ─── DISPLAY GRID (5 Items Per Row Configuration) ─── */}
+      {/* ─── Share panel (only while shared) ─── */}
+      {shareUrl && (
+        <div className="pl-share">
+          <div className="pl-share-text">
+            <p className="pl-share-title"><ShareIcon /> Anyone with this link can view this playlist</p>
+            <p className="pl-share-sub">They see its titles and your display name, nothing else. Changes you make show up for them.</p>
+          </div>
+          <div className="pl-share-row">
+            <input className="acc-input pl-share-input" value={shareUrl} readOnly onFocus={(e) => e.target.select()} aria-label="Share link" />
+            <button type="button" className="acc-btn acc-btn-primary" onClick={() => copyLink()}>
+              Copy link
+            </button>
+            <a className="acc-btn pl-btn" href={shareUrl} target="_blank" rel="noopener noreferrer">
+              Open
+            </a>
+            <button type="button" className="acc-btn pl-btn pl-btn-stop" onClick={handleUnshare} disabled={sharing}>
+              {sharing ? "Stopping…" : "Stop sharing"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Titles ─── */}
       {items.length === 0 ? (
-        <div className="w-full border border-dashed border-brand-text/10 rounded-2xl py-16 flex flex-col items-center justify-center text-muted gap-2">
-          <span className="text-sm font-medium tracking-wide">This playlist contains no items</span>
+        <div className="acc-empty">
+          <span className="acc-empty-icon" aria-hidden="true">🎞️</span>
+          <p className="acc-empty-title">This playlist is empty</p>
+          <p className="acc-empty-text">Use the + button on any movie or show to add it here.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-6">
+        <div className="acc-grid">
           {items.map((item, index) => {
-            const isMovie = isMovieItem(item);
             const adaptedItem = adaptStoredMediaItem(item);
-
             return (
-              <div key={`${itemKey(item)}-${index}`} className="flex flex-col gap-3 group h-full justify-between">
+              <div key={`${itemKey(item)}-${index}`} className="pl-item flex flex-col gap-2 h-full justify-between">
                 <div>
-                  {isMovie ? (
-                    <MovieCard movie={adaptedItem} />
-                  ) : (
-                    <TvCard tvShow={adaptedItem} />
-                  )}
+                  {isMovieItem(item) ? <MovieCard movie={adaptedItem} /> : <TvCard tvShow={adaptedItem} />}
                 </div>
-                
-                <button
-                  onClick={() => handleRemoveItem(item)}
-                  className="w-full bg-brand-text/5 hover:bg-red-500 hover:text-white text-muted text-xs font-semibold py-2 rounded-xl transition-colors duration-200 shadow-sm cursor-pointer mt-1"
-                >
+                <button type="button" onClick={() => handleRemoveItem(item)} className="pl-remove">
                   Remove
                 </button>
               </div>
@@ -133,5 +254,11 @@ const PlaylistPage = ({ playlist, userId, onBack, onPlaylistDeleted, onItemsChan
     </div>
   );
 };
+
+export const ShareIcon = () => (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4 shrink-0" aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" />
+  </svg>
+);
 
 export default PlaylistPage;

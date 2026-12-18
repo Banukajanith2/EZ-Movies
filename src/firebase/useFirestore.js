@@ -1,4 +1,5 @@
 import { loadFirestore } from "./firestore";
+import { auth } from "./config";
 
 /*
  * Plain async Firestore helpers (not a hook, despite the file name).
@@ -68,9 +69,9 @@ export const getUserPlaylists = async (userId) => {
       if (items.length !== (data.items || []).length) {
         // Playlists saved before add-time dedupe can hold the same title twice: save the
         // cleaned list back (owner-approved B26 cleanup). Background, never throws.
-        fs.setDoc(docSnap.ref, { items }, { merge: true }).catch((err) =>
-          console.error("Couldn't save de-duplicated playlist:", err)
-        );
+        fs.setDoc(docSnap.ref, { items }, { merge: true })
+          .then(() => syncSharedCopy(userId, docSnap.id))
+          .catch((err) => console.error("Couldn't save de-duplicated playlist:", err));
       }
       return { id: docSnap.id, ...data, items };
     });
@@ -108,6 +109,7 @@ export const addItemToPlaylist = async (userId, playlistId, item) => {
     console.error("Error pushing item to existing playlist:", error);
     throw error;
   }
+  await syncSharedCopy(userId, playlistId);
 };
 
 // Remove exactly this stored item object (arrayRemove matches the whole object)
@@ -116,12 +118,102 @@ export const removeItemFromPlaylist = async (userId, playlistId, item) => {
   await fs.updateDoc(fs.doc(db, "users", userId, "playlists", playlistId), {
     items: fs.arrayRemove(item),
   });
+  await syncSharedCopy(userId, playlistId);
 };
 
+/** Rename a playlist (1–80 characters, like the rules). Throws on failure. */
+export const renamePlaylist = async (userId, playlistId, name) => {
+  const { fs, db } = await loadFirestore();
+  await fs.updateDoc(fs.doc(db, "users", userId, "playlists", playlistId), { name });
+  await syncSharedCopy(userId, playlistId);
+};
+
+/** Deletes the playlist and, when it was shared, its public copy (so the link stops working). */
 export const deletePlaylist = async (userId, playlistId) => {
   const { fs, db } = await loadFirestore();
-  await fs.deleteDoc(fs.doc(db, "users", userId, "playlists", playlistId));
+  const ref = fs.doc(db, "users", userId, "playlists", playlistId);
+  const snap = await fs.getDoc(ref);
+  const shareId = snap.exists() ? snap.data().shareId : null;
+  if (shareId) await fs.deleteDoc(fs.doc(db, "sharedPlaylists", shareId));
+  await fs.deleteDoc(ref);
 };
+
+/** "Save to my playlists" on a shared playlist (F22): a new playlist of the viewer's own. */
+export const createPlaylistWithItems = async (userId, name, items) => {
+  const { fs, db } = await loadFirestore();
+  const ref = await fs.addDoc(fs.collection(db, "users", userId, "playlists"), {
+    name,
+    createdAt: fs.serverTimestamp(),
+    items,
+  });
+  return ref.id;
+};
+
+/**
+ * SHARED PLAYLISTS (F22, owner's design): sharing saves a PUBLIC copy of one playlist at
+ * sharedPlaylists/{shareId} = { ownerUid, playlistId, ownerName, name, items, updatedAt }, and the
+ * playlist gets `shareId`. Anyone with the link can read the copy (also logged out, via REST);
+ * the user's own data stays private. Every rename / add / remove updates the copy.
+ */
+const newShareId = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(15));
+  const chars = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
+};
+
+// The display name the owner chose in Account settings; never the email
+const ownerName = () => (auth.currentUser?.displayName || "").trim().slice(0, 80) || null;
+
+const sharedCopy = (fs, playlist) => ({
+  name: playlist.name,
+  items: playlist.items || [],
+  ownerName: ownerName(),
+  updatedAt: fs.serverTimestamp(),
+});
+
+/** Copies the playlist's current name + items into its public copy, if it is shared. Never throws. */
+export const syncSharedCopy = async (userId, playlistId) => {
+  try {
+    const { fs, db } = await loadFirestore();
+    const snap = await fs.getDoc(fs.doc(db, "users", userId, "playlists", playlistId));
+    const data = snap.exists() ? snap.data() : null;
+    if (!data?.shareId) return;
+    await fs.updateDoc(fs.doc(db, "sharedPlaylists", data.shareId), sharedCopy(fs, data));
+  } catch (error) {
+    console.error("Couldn't update the shared copy of the playlist:", error);
+  }
+};
+
+/** Turns sharing on: creates the public copy and stores its id on the playlist. Returns the id. */
+export const sharePlaylist = async (userId, playlist) => {
+  const { fs, db } = await loadFirestore();
+  const shareId = newShareId();
+  await fs.setDoc(fs.doc(db, "sharedPlaylists", shareId), {
+    ownerUid: userId,
+    playlistId: playlist.id,
+    ...sharedCopy(fs, playlist),
+  });
+  await fs.updateDoc(fs.doc(db, "users", userId, "playlists", playlist.id), { shareId });
+  return shareId;
+};
+
+/** Turns sharing off: deletes the public copy (the link stops working) and clears `shareId`. */
+export const unsharePlaylist = async (userId, playlist) => {
+  const { fs, db } = await loadFirestore();
+  if (playlist.shareId) {
+    try {
+      await fs.deleteDoc(fs.doc(db, "sharedPlaylists", playlist.shareId));
+    } catch (error) {
+      // Already gone (the rules can't check the owner of a missing doc): clearing shareId is what matters
+      console.warn("Shared copy could not be deleted:", error);
+    }
+  }
+  await fs.updateDoc(fs.doc(db, "users", userId, "playlists", playlist.id), { shareId: null });
+};
+
+/** The public URL of a shared playlist. */
+export const sharedPlaylistUrl = (shareId) =>
+  `${window.location.origin}${import.meta.env.BASE_URL}playlist/${shareId}`;
 
 /**
  * CONTINUE WATCHING: One doc per title (keyed by type+id) in a user subcollection,

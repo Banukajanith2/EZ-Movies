@@ -26,6 +26,7 @@ const ErrorPage  = lazy(() => import('./pages/404-ErrorPage.jsx'));
 const Login  = lazy(() => import('./pages/Login.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
+const SharedPlaylistPage = lazy(() => import('./pages/SharedPlaylistPage.jsx'));
 
 
 createRoot(document.getElementById('root')).render(
@@ -54,6 +55,7 @@ createRoot(document.getElementById('root')).render(
                 <Route path='/login'      element={<Login />} />
                 <Route path='/account'    element={<Account />} />
                 <Route path='/admin'      element={<AdminPage />} />
+                <Route path='/playlist/:shareId' element={<SharedPlaylistPage />} />
                 <Route path='/404-Error'   element={<ErrorPage />} />
                 <Route path='*'            element={<ErrorPage />} />
               </Routes>

@@ -298,7 +298,6 @@
 .main-navbar {
   @apply fixed top-0 left-0 right-0 z-50;
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   background: rgba(255, 255, 255, 0.82);
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   transition: background 0.3s ease, border-color 0.3s ease;
@@ -395,14 +394,12 @@
   @apply absolute inset-0 cursor-pointer;
   background: rgba(248, 250, 252, 0);
   backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
-  transition: backdrop-filter 0.35s ease, -webkit-backdrop-filter 0.35s ease, background 0.35s ease;
+  transition: backdrop-filter 0.35s ease, background 0.35s ease;
 }
 .dark .nav-search-backdrop { background: rgba(3, 0, 20, 0); }
 .nav-search-layer.is-open .nav-search-backdrop {
   background: rgba(248, 250, 252, 0.68);
   backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 .dark .nav-search-layer.is-open .nav-search-backdrop { background: rgba(3, 0, 20, 0.7); }
 
@@ -2155,7 +2152,6 @@
      backdrop blur can't see the page, so the translucent .ui-menu look came out washed out */
   background: color-mix(in srgb, var(--surface) 97%, transparent);
   backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   animation: navMenuDrop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -2700,3 +2696,51 @@
 .acc-hint { @apply text-xs text-muted; }
 .acc-error { @apply text-sm font-medium text-rose-400; }
 .acc-footer { @apply px-3 pb-2 sm:px-6; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Playlists (F22): owner view inside Account (pl-) and the public shared page (spl-).
+   ═══════════════════════════════════════════════════════════════════════════ */
+.pl-head { @apply mb-6 flex flex-wrap items-start gap-3 sm:flex-nowrap sm:items-center sm:gap-4; }
+.pl-back {
+  @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted cursor-pointer transition-colors duration-150;
+  border: 1px solid color-mix(in srgb, var(--brand-text) 12%, transparent);
+}
+.pl-back:hover { @apply text-brand-text; border-color: var(--accent); }
+.pl-back svg { @apply h-5 w-5; }
+.pl-head-text { @apply flex min-w-0 flex-1 flex-col gap-1; }
+.pl-title-row { @apply flex min-w-0 items-center gap-2; }
+.acc-panel .pl-title { @apply m-0 truncate text-xl font-bold sm:text-2xl; text-align: left; line-height: 1.2; }
+.pl-icon-btn {
+  @apply grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted cursor-pointer transition-colors duration-150;
+}
+.pl-icon-btn:hover { @apply text-brand-text bg-brand-text/10; }
+.pl-icon-btn svg { @apply h-4 w-4; }
+.pl-rename { @apply flex w-full max-w-xl flex-wrap items-center gap-2; }
+.pl-rename-input { @apply min-w-0 flex-1 py-2 text-base font-semibold; }
+.pl-meta { @apply text-xs font-medium text-muted; }
+.pl-shared-tag { @apply font-semibold; color: var(--accent); }
+.pl-actions { @apply flex w-full shrink-0 flex-wrap gap-2 sm:w-auto; }
+.pl-btn { @apply text-brand-text; border: 1px solid color-mix(in srgb, var(--brand-text) 14%, transparent); }
+.pl-btn:not(:disabled):hover { border-color: var(--accent); }
+.pl-btn-stop:not(:disabled):hover { @apply text-rose-400; border-color: color-mix(in srgb, #f43f5e 45%, transparent); }
+
+.pl-share {
+  @apply mb-6 flex flex-col gap-3 rounded-2xl p-4 sm:p-5;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--brand-bg));
+}
+.pl-share-title { @apply flex items-center gap-2 text-sm font-semibold text-brand-text; }
+.pl-share-title svg { color: var(--accent); }
+.pl-share-sub { @apply mt-0.5 text-xs text-muted; }
+.pl-share-row { @apply flex flex-wrap items-center gap-2; }
+.pl-share-input { @apply min-w-0 flex-1 basis-64 py-2 font-mono text-xs; }
+
+.pl-remove {
+  @apply mt-1 w-full rounded-xl py-2 text-xs font-semibold text-muted cursor-pointer transition-colors duration-200 bg-brand-text/5;
+}
+.pl-remove:hover { @apply text-white bg-red-500; }
+
+.spl-hero-body { @apply sm:items-end; }
+.acc-hero .spl-name { @apply whitespace-normal normal-case; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.spl-hero-action { @apply shrink-0 self-center sm:self-end; }
+.spl-skel-head { @apply mb-6 h-8 w-64 max-w-full animate-pulse rounded-lg bg-brand-text/10; }
