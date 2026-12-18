@@ -1,0 +1,1 @@
+import{j as o}from"./react-L0-sAksR.js";import{B as t}from"./BrowsePage-p0SUPGBy.js";import"./index-V1LhB_g0.js";import"./swiper-B0e3mBzy.js";import"./firebase-qPG-nZw6.js";import"./Pagination-D5iayGfn.js";import"./MovieCardSkeleton-ErhV5Y59.js";const x=()=>o.jsx(t,{type:"movie"});export{x as default};
