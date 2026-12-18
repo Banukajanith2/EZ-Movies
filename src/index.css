@@ -904,7 +904,7 @@
   .wp-stage-main { grid-column: 1; grid-row: 1; }
   .wp-rail { grid-column: 2; grid-row: 1; align-self: stretch; contain: size; }
   .wp-rail > .wp-card { @apply flex-1 min-h-0 flex flex-col; }
-  .wp-rail-panel { @apply flex-1 min-h-0 flex flex-col overflow-y-auto; scrollbar-width: thin; }
+  .wp-rail-panel { @apply flex-1 min-h-0 flex flex-col overflow-y-auto; }
   .wp-rail-panel .wp-eplist { @apply flex-1 min-h-0; max-height: none; }
   /* Sources tab: the buttons grow with the panel from 46 to 52px tall (max-height = 6 rows × 52 + 5 gaps of 8px);
      owner: ~75px and then 60px rows looked too big. */
@@ -1147,12 +1147,22 @@
 .wp-eplist {
   @apply flex flex-col gap-1 overflow-y-auto pr-1 mt-3;
   max-height: 360px;
-  scrollbar-width: thin;
 }
-.wp-eplist::-webkit-scrollbar { width: 4px; }
-.wp-eplist::-webkit-scrollbar-thumb {
-  background-color: var(--wp-ring);
+/* Themed scrollbar for the episode list and the rail panel: thin rounded thumb, no track, no arrows.
+   No standard scrollbar-width/-color here: in Chrome they switch the ::-webkit rules off and the native
+   Windows bar (with arrows) comes back (same lesson as the navbar search results, F14). */
+.wp-eplist::-webkit-scrollbar, .wp-rail-panel::-webkit-scrollbar { width: 6px; }
+.wp-eplist::-webkit-scrollbar-track, .wp-rail-panel::-webkit-scrollbar-track { background: transparent; }
+.wp-eplist::-webkit-scrollbar-button, .wp-rail-panel::-webkit-scrollbar-button { display: none; height: 0; }
+.wp-eplist::-webkit-scrollbar-thumb, .wp-rail-panel::-webkit-scrollbar-thumb {
   border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-text) 30%, transparent);
+}
+.wp-eplist::-webkit-scrollbar-thumb:hover, .wp-rail-panel::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .wp-eplist, .wp-rail-panel { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--brand-text) 22%, transparent) transparent; }
 }
 
 .wp-ep {
