@@ -1,1 +1,0 @@
-const o=[{id:"not-playing",label:"Video won't play"},{id:"wrong-title",label:"Wrong movie or episode"},{id:"bad-quality",label:"Bad quality or audio"},{id:"no-subtitles",label:"Subtitles missing"},{id:"other",label:"Something else"}],a=l=>{var e;return((e=o.find(i=>i.id===l))==null?void 0:e.label)||l};export{o as P,a as p};
