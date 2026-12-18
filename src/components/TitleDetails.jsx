@@ -4,6 +4,7 @@ import TrailerButton from "./TrailerButton";
 import ImdbButton from "./ImdbButton";
 import ShareButton from "./ShareButton";
 import { PlaylistMenu } from "./AddToPlaylist";
+import RemindButton from "./RemindButton";
 
 /**
  * Poster + details block under the player on the movie and TV watch pages (F6 redesign).
@@ -120,6 +121,8 @@ const TitleDetails = ({ type, item, title, meta = [], facts = [], actions, onPla
                 </button>
                 <PlaylistMenu actions={actions} className="right-0 top-12" />
               </div>
+
+              <RemindButton item={{ id: item.id, type, title, poster_path: item.poster_path }} />
 
               <ShareButton className="ui-icon-btn" />
             </div>

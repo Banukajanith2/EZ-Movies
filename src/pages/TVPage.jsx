@@ -207,6 +207,12 @@ const TVPage = () => {
 
   useEffect(() => {
     if (searchParams.has("season") || searchParams.has("episode")) {
+      // Also apply them: a bell update for the show already open links to the same slug, so the
+      // page isn't remounted and the initial read above doesn't run again (F13)
+      const season = Number(searchParams.get("season")) || 1;
+      const episode = Number(searchParams.get("episode")) || 1;
+      setSelectedSeason(season);
+      setSelectedEpisode(episode);
       setSearchParams(
         (params) => {
           params.delete("season");

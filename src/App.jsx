@@ -4,6 +4,7 @@ import HeroCarousel from "./components/HeroCarousel.jsx";
 import ContinueWatchingRow from "./components/ContinueWatchingRow.jsx";
 import BecauseYouLikedRow from "./components/BecauseYouLikedRow.jsx";
 import MediaSlider, { ENDPOINTS } from "./components/MediaSlider.jsx";
+import { comingSoonEndpoint } from "./utils/releases.js";
 import Footer from "./components/Footer.jsx";
 import BackToTop from "./components/BackToTop.jsx";
 import { usePageMeta } from "./hooks/usePageMeta.js";
@@ -67,6 +68,14 @@ const App = () => {
           endpoint={ENDPOINTS.upcoming}
           accentColor="cyan"
           sectionRef={upcomingRef}
+        />
+
+        {/* Coming soon (F13): unreleased movies with their date and a 🔔 reminder */}
+        <MediaSlider
+          title="Coming Soon"
+          endpoint={comingSoonEndpoint()}
+          accentColor="rose"
+          comingSoon
         />
 
         {/* Personalized recommendations (logged-in users only) */}

@@ -161,3 +161,32 @@ export const getContinueWatching = async (userId, max = 12) => {
     return [];
   }
 };
+
+/**
+ * REMINDERS (F13): users/{uid}/reminders/{type-id} = { id, type, title, poster_path, createdAt, seen }.
+ * `seen` = what the user has already read: the latest aired episode code ("S2E5") for TV, "released"
+ * for movies, or null. The bell (RemindersProvider) compares it with TMDB. These throw on failure.
+ */
+const reminderRef = (fs, db, userId, type, id) => fs.doc(db, "users", userId, "reminders", `${type}-${Number(id)}`);
+
+export const followTitle = async (userId, { id, type, title, poster_path }, seen = null) => {
+  const { fs, db } = await loadFirestore();
+  await fs.setDoc(reminderRef(fs, db, userId, type, id), {
+    id: Number(id),
+    type,
+    title: String(title || "").slice(0, 300),
+    poster_path: poster_path || null,
+    createdAt: fs.serverTimestamp(),
+    seen,
+  });
+};
+
+export const unfollowTitle = async (userId, type, id) => {
+  const { fs, db } = await loadFirestore();
+  await fs.deleteDoc(reminderRef(fs, db, userId, type, id));
+};
+
+export const markReminderSeen = async (userId, type, id, seen) => {
+  const { fs, db } = await loadFirestore();
+  await fs.setDoc(reminderRef(fs, db, userId, type, id), { seen }, { merge: true });
+};

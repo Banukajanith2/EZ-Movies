@@ -9,6 +9,8 @@ import KeyedBySlug from './components/KeyedBySlug.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx'; // 1. Imported the AuthProvider
 import { ToastProvider } from './context/ToastProvider.jsx';
 import { FavoritesProvider } from './context/FavoritesProvider.jsx';
+import { RemindersProvider } from './context/RemindersProvider.jsx';
+import Snowfall from './components/Snowfall.jsx';
 import './index.css';
 
 const MoviePage  = lazy(() => import('./pages/MoviePage.jsx'));
@@ -27,7 +29,9 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <AuthProvider> {/* 2. Wrapped the app inside the Auth Context */}
         <FavoritesProvider>
+        <RemindersProvider>
         <ToastProvider>
+          <Snowfall />
           <PageLoad>
             {/* Without a fallback, navigating to any lazy route renders nothing
                 until its chunk lands. */}
@@ -48,6 +52,7 @@ createRoot(document.getElementById('root')).render(
             </Suspense>
           </PageLoad>
         </ToastProvider>
+        </RemindersProvider>
         </FavoritesProvider>
       </AuthProvider>
     </BrowserRouter>

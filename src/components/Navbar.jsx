@@ -1,11 +1,27 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { useDebounce } from "../hooks/useDebounce";
 import { useAuth } from "../context/AuthContext"; 
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
-import MovieCard from "./MovieCard";
-import TvCard from "./TvCard";
+import SearchResultRow from "./SearchResultRow";
+import NotificationBell from "./NotificationBell";
+import DefaultAvatar from "./DefaultAvatar";
+
+// Round profile picture for the navbar: the Google photo, else the default silhouette (B11)
+const NavAvatar = ({ user, large = false }) => {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className={`nav-avatar ${large ? "is-large" : ""}`}>
+      {user.photoURL && !failed ? (
+        <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      ) : (
+        <DefaultAvatar />
+      )}
+    </span>
+  );
+};
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -18,10 +34,13 @@ const Navbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   
   // New State & Ref for the Profile Dropdown Menu
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const profileRef = useRef(null);
+  // One menu at a time in the right corner: "bell" | "account" | null (owner). Opening one closes
+  // the other; a click outside the corner group (or Esc) closes it.
+  const [openMenu, setOpenMenu] = useState(null);
+  const profileMenuOpen = openMenu === "account";
+  const setProfileMenuOpen = (open) => setOpenMenu(open ? "account" : null);
+  const menusRef = useRef(null);
   
-  const wrapperRef = useRef(null);
   const inputRef = useRef(null);
   const debouncedSearchTerm = useDebounce(searchTerm, 700);
 
@@ -92,26 +111,49 @@ const Navbar = () => {
     return () => controller.abort();
   }, [debouncedSearchTerm]);
 
-  // Combined Outside Click Handler for Search and Profile Dropdown
+  // Outside click or Esc closes the bell / account menu (the search closes from its own blurred backdrop)
   useEffect(() => {
+    if (!openMenu) return;
     const handleClickOutside = (e) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
-        setSearchOpen(false);
-        setSearchTerm("");
-        setSearchResults([]);
-      }
-      if (profileRef.current && !profileRef.current.contains(e.target)) {
-        setProfileMenuOpen(false);
-      }
+      if (menusRef.current && !menusRef.current.contains(e.target)) setOpenMenu(null);
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    const handleKey = (e) => e.key === "Escape" && setOpenMenu(null);
+    // pointerdown, not mousedown: Swiper (hero, sliders) cancels pointerdown, and then the browser
+    // never sends mousedown, so a click on the hero wouldn't close the menu
+    document.addEventListener("pointerdown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("pointerdown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [openMenu]);
+
+  // Genre id -> name for the result rows; loaded the first time the search opens (cached by tmdbJson)
+  const [genreNames, setGenreNames] = useState({});
+  const genresWanted = searchOpen || Object.keys(genreNames).length > 0;
+  useEffect(() => {
+    if (!genresWanted || Object.keys(genreNames).length) return;
+    const controller = new AbortController();
+    Promise.all(
+      ["movie", "tv"].map((t) =>
+        tmdbJson(`${API_BASE_URL}/genre/${t}/list?language=en-US`, { signal: controller.signal }).catch(() => ({ genres: [] }))
+      )
+    ).then((lists) => {
+      if (controller.signal.aborted) return;
+      setGenreNames(Object.fromEntries(lists.flatMap((l) => l.genres || []).map((g) => [g.id, g.name])));
+    });
+    return () => controller.abort();
+  }, [genresWanted, genreNames]);
 
   useEffect(() => {
-    if (searchOpen && inputRef.current) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    if (!searchOpen) return;
+    const t = setTimeout(() => inputRef.current?.focus(), 50);
+    const onKey = (e) => e.key === "Escape" && closeSearch();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [searchOpen]);
 
   const closeSearch = () => {
@@ -147,9 +189,8 @@ const Navbar = () => {
           <span className="navbar-logo-sub">Discover Your Favourite Movies &amp; Tv Shows Online</span>
         </div>
 
-        {/* CENTER — Nav links */}
+        {/* CENTER — theme, links, search */}
         <div className="navbar-links flex items-center gap-4">
-          
           {/* THEME TOGGLE BUTTON */}
           <button
             onClick={handleToggleTheme}
@@ -180,125 +221,80 @@ const Navbar = () => {
             Browse
           </button>
 
+
+          <button
+            className={`navbar-search-btn ${searchOpen ? "is-active" : ""}`}
+            onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+            aria-expanded={searchOpen}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 shrink-0">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
+              </svg>
+            <span>Search</span>
+          </button>
+        </div>
+
+        {/* RIGHT — bell + account (or Login) */}
+        <div className="navbar-right" ref={menusRef}>
+          {/* Phones: the middle row is hidden, so search lives here */}
+          <button className="navbar-search-btn navbar-search-btn-phone" onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} aria-label="Search">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 shrink-0">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
+              </svg>
+          </button>
+          {currentUser && (
+            <NotificationBell open={openMenu === "bell"} onOpenChange={(open) => setOpenMenu(open ? "bell" : null)} />
+          )}
           {/* Conditional Auth Layout */}
           {!currentUser ? (
-            <button className="navbar-link" onClick={() => navigate("/login")}>
+            <button className="navbar-link hidden sm:block" onClick={() => navigate("/login")}>
               Login
             </button>
           ) : (
-            <div className="relative" ref={profileRef}>
-              {/* Profile Button - UPDATED CLASSES */}
-              <button 
+            <div className="hidden sm:block">
+              {/* Signed-in account pill: avatar + first name, so it's obvious you're logged in */}
+              <button
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-                className="flex items-center gap-1.5 text-xs lg:text-sm font-semibold bg-brand-text/5 hover:bg-brand-text/10 border border-brand-text/10 text-indigo-500 dark:text-indigo-300 px-3 py-1.5 rounded-md tracking-wider select-none cursor-pointer transition-all duration-200"
+                className={`nav-account ${profileMenuOpen ? "is-open" : ""}`}
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                title={`Signed in as ${currentUser.displayName || currentUser.email}`}
               >
-                Binge on, {getFirstName().toUpperCase()}..
-                <span className="text-base inline-block animate-popcorn-shake">
-                  🍿🎬
-                </span>
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`w-3 h-3 transition-transform duration-200 ${profileMenuOpen ? "rotate-180" : ""}`}>
+                <NavAvatar user={currentUser} />
+                <span className="nav-account-name">{getFirstName()}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className={`nav-account-chev ${profileMenuOpen ? "rotate-180" : ""}`} aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                 </svg>
               </button>
 
-              {/* Floating Menu - UPDATED CLASSES */}
               {profileMenuOpen && (
-                <div className="absolute right-0 top-[115%] w-full bg-surface border border-brand-text/10 rounded-xl shadow-2xl py-1.5 z-50 flex flex-col overflow-hidden animate-slide-up fade-in">
-                  <button 
-                    onClick={() => { navigate("/account"); setProfileMenuOpen(false); }}
-                    className="px-4 py-2.5 text-sm text-left text-brand-text hover:bg-brand-text/5 transition-colors flex items-center gap-2 font-medium cursor-pointer"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-muted">
+                <div className="nav-account-menu ui-menu" role="menu">
+                  <div className="nav-account-head">
+                    <NavAvatar user={currentUser} large />
+                    <div className="min-w-0">
+                      <p className="nav-account-kicker">Signed in as</p>
+                      <p className="nav-account-full">{currentUser.displayName || getFirstName()}</p>
+                      <p className="nav-account-email">{currentUser.email}</p>
+                    </div>
+                  </div>
+                  <div className="ui-menu-divider" />
+                  <button role="menuitem" onClick={() => { navigate("/account"); setProfileMenuOpen(false); }} className="nav-account-item">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                     </svg>
-                    Account
+                    My account
                   </button>
-                  
-                  <hr className="border-brand-text/5 my-1" />
-                  
-                  <button 
-                    onClick={() => { logout(); setProfileMenuOpen(false); }}
-                    className="px-4 py-2.5 text-sm text-left text-red-500 hover:bg-red-500/10 transition-colors flex items-center gap-2 font-semibold cursor-pointer"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+                  <button role="menuitem" onClick={() => { logout(); setProfileMenuOpen(false); }} className="nav-account-item is-danger">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
                     </svg>
-                    Logout
+                    Log out
                   </button>
                 </div>
               )}
             </div>
           )}
-          
-        </div>
 
-        {/* RIGHT — Search */}
-        <div className="navbar-search-area" ref={wrapperRef}>
-          {!searchOpen ? (
-            <button className="navbar-search-btn fade-in" onClick={() => setSearchOpen(true)}>
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 shrink-0">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
-              </svg>
-              <span className="hidden sm:inline">Search</span>
-            </button>
-          ) : (
-            <div className="navbar-search-expanded fade-in">
-              <div className="navbar-search-input-row">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 shrink-0 text-dark-100 dark:text-gray-400">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
-                </svg>
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search movies & shows..."
-                  className="navbar-search-input"
-                />
-                <button onClick={closeSearch} className="navbar-search-close">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              {/* Dropdown */}
-              {debouncedSearchTerm && (
-                <div className="navbar-search-dropdown animate-slide-up fade-in">
-                  {isLoading ? (
-                    <p className="text-center py-5 text-gray-400 text-sm">Searching...</p>
-                  ) : errorMessage ? (
-                    <p className="text-center py-5 text-red-400 text-sm">{errorMessage}</p>
-                  ) : (
-                    <div className="relative">
-                      <ul className="max-h-[65vh] overflow-y-auto">
-                        {searchResults.map((item) => (
-                          <li key={`${item.media_type}-${item.id}`} onClick={closeSearch}>
-                            {item.media_type === "movie" ? (
-                              <MovieCard movie={item} className="moviesearch-card-nav" />
-                            ) : (
-                              <TvCard tvShow={item} className="tvsearch-card-nav" />
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      <div
-                        className="bg-brand-text/5 hover:bg-accent border-t border-brand-text/10 flex justify-center items-center h-9 rounded-b-xl sticky bottom-0 cursor-pointer transition3s group/showall"
-                        onClick={() => {
-                          navigate(`/search?q=${encodeURIComponent(searchTerm)}`);
-                          closeSearch();
-                        }}
-                      >
-                        <p className="text-brand-text group-hover/showall:text-white text-sm font-medium transition-colors">
-                          Show All Results →
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Mobile hamburger */}
           <button
@@ -317,6 +313,72 @@ const Navbar = () => {
           </button>
         </div>
       </div>
+
+      {/* Search box under the navbar; the page behind blurs. Portalled to <body>: the navbar's
+          backdrop-filter would otherwise make this fixed overlay relative to the navbar. */}
+      {createPortal(
+        <div className={`nav-search-layer ${searchOpen ? "is-open" : ""}`} aria-hidden={!searchOpen}>
+          <div className="nav-search-backdrop" onClick={closeSearch} />
+          <div className="nav-search-panel" role="search">
+            <div className="navbar-search-input-row">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 shrink-0 text-muted">
+                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
+              </svg>
+              <input
+                ref={inputRef}
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && searchTerm.trim()) {
+                    navigate(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
+                    closeSearch();
+                  }
+                }}
+                placeholder="Search movies & shows..."
+                className="navbar-search-input"
+                tabIndex={searchOpen ? 0 : -1}
+              />
+              <button onClick={closeSearch} className="navbar-search-close" aria-label="Close search" tabIndex={searchOpen ? 0 : -1}>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {searchOpen && debouncedSearchTerm && (
+              <div className="navbar-search-dropdown">
+                {isLoading ? (
+                  <p className="text-center py-5 text-gray-400 text-sm">Searching...</p>
+                ) : errorMessage ? (
+                  <p className="text-center py-5 text-red-400 text-sm">{errorMessage}</p>
+                ) : (
+                    <div className="relative">
+                      <ul className="max-h-[calc(100vh-230px)] overflow-y-auto">
+                        {searchResults.map((item) => (
+                          <li key={`${item.media_type}-${item.id}`}>
+                            <SearchResultRow item={item} genreNames={genreNames} onOpen={closeSearch} />
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        type="button"
+                        className="nav-search-showall"
+                        onClick={() => {
+                          navigate(`/search?q=${encodeURIComponent(searchTerm)}`);
+                          closeSearch();
+                        }}
+                      >
+                        Show All Results →
+                      </button>
+                    </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Mobile dropdown menu */}
       {mobileMenuOpen && (

@@ -1,0 +1,122 @@
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "./tmdbFetch";
+
+/*
+ * Release status from TMDB, used by reminders (F13): the bell, the 🔔 buttons and the Coming soon row.
+ * Dates are TMDB's "YYYY-MM-DD" strings, compared as strings against the local date.
+ * Both helpers go through tmdbJson, so repeated checks within 15 minutes are free.
+ */
+
+const pad = (n) => String(n).padStart(2, "0");
+
+/** Local date as "YYYY-MM-DD" (`offsetDays` moves it, e.g. 1 = tomorrow). */
+export const isoDay = (offsetDays = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** "2027-01-14" -> "Jan 14" (this year) or "Jan 14, 2027". */
+export const formatDay = (iso) => {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(y !== new Date().getFullYear() && { year: "numeric" }),
+  });
+};
+
+/** Episode code stored in a TV reminder's `seen`: "S2E5". */
+export const episodeCode = (season, episode) => `S${season}E${episode}`;
+
+export const parseEpisodeCode = (code) => {
+  const m = /^S(\d+)E(\d+)$/.exec(code || "");
+  return m ? { season: Number(m[1]), episode: Number(m[2]) } : null;
+};
+
+/** True when episode a comes after episode b. */
+export const isLaterEpisode = (a, b) =>
+  a.season !== b.season ? a.season > b.season : a.episode > b.episode;
+
+const toEpisode = (ep) => ({
+  season: ep.season_number,
+  episode: ep.episode_number,
+  code: episodeCode(ep.season_number, ep.episode_number),
+  name: ep.name || "",
+  air_date: ep.air_date || null,
+});
+
+/**
+ * TV show: the latest episode that has aired, the next one, and whether the show has ended.
+ * TMDB sometimes keeps an aired episode in `next_episode_to_air` for a day, so both fields are
+ * checked for "aired" (air date today or earlier). Specials (season 0) are ignored.
+ */
+export async function getTvStatus(id, { signal } = {}) {
+  const show = await tmdbJson(`${API_BASE_URL}/tv/${id}?language=en-US`, { signal });
+  const today = isoDay();
+  let latest = null;
+  for (const ep of [show.last_episode_to_air, show.next_episode_to_air]) {
+    if (!ep?.air_date || ep.air_date > today || !ep.season_number) continue;
+    const e = toEpisode(ep);
+    if (!latest || isLaterEpisode(e, latest)) latest = e;
+  }
+  const upcoming = show.next_episode_to_air;
+  const next =
+    upcoming && upcoming.season_number && (!upcoming.air_date || upcoming.air_date > today) ? toEpisode(upcoming) : null;
+  return {
+    title: show.name,
+    poster_path: show.poster_path || null,
+    latest,
+    next,
+    ended: show.status === "Ended" || show.status === "Canceled",
+  };
+}
+
+// Earliest digital (TMDB release type 4) date of one country entry
+const digitalDate = (country) =>
+  (country?.release_dates || [])
+    .filter((r) => r.type === 4 && r.release_date)
+    .map((r) => r.release_date.slice(0, 10))
+    .sort()[0] || null;
+
+/**
+ * Movie: the DIGITAL release (owner's choice: when it can be streamed), not the cinema date.
+ * Digital date = the US type-4 release, else the earliest type-4 release anywhere.
+ * When TMDB has no digital date, the movie counts as out once US streaming, rent or buy
+ * providers list it (TMDB often never adds a type-4 date for smaller films).
+ */
+export async function getMovieStatus(id, { signal } = {}) {
+  const m = await tmdbJson(
+    `${API_BASE_URL}/movie/${id}?language=en-US&append_to_response=release_dates,watch/providers`,
+    { signal }
+  );
+  const countries = m.release_dates?.results || [];
+  const digital =
+    digitalDate(countries.find((c) => c.iso_3166_1 === "US")) ||
+    countries.map(digitalDate).filter(Boolean).sort()[0] ||
+    null;
+  const us = m["watch/providers"]?.results?.US;
+  const streamable = !!(us && (us.flatrate || us.rent || us.buy || us.free || us.ads));
+  const today = isoDay();
+  // A known future digital date wins over provider listings (those can include pre-orders)
+  const released = digital ? digital <= today : streamable;
+  return {
+    title: m.title,
+    poster_path: m.poster_path || null,
+    digital,
+    released,
+    releasedOn: released ? digital : null, // null = out, but TMDB has no digital date
+    cinema: m.release_date || null,
+  };
+}
+
+export const getReleaseStatus = (type, id, opts) =>
+  type === "tv" ? getTvStatus(id, opts) : getMovieStatus(id, opts);
+
+
+/** Coming soon row on the home page (F13): the most popular movies whose first release is still ahead (next 6 months). */
+export const comingSoonEndpoint = () =>
+  `${API_BASE_URL}/discover/movie?language=en-US&include_adult=false&sort_by=popularity.desc` +
+  `&primary_release_date.gte=${isoDay(1)}&primary_release_date.lte=${isoDay(183)}&page=1`;

@@ -1,0 +1,80 @@
+import { useEffect, useRef } from "react";
+
+/**
+ * Light snowfall for the Christmas season (F15, owner's request).
+ * Runs only in December (local date), never with prefers-reduced-motion. Layering (see .snowfall in
+ * index.css): over the hero and footer, under the navbar and cards; on watch pages only in the
+ * background, behind the player and panels. One canvas, pointer-events: none,
+ * ~70 flakes on a wide screen (fewer on phones). requestAnimationFrame pauses on hidden tabs.
+ * Flakes are white in dark mode and pale slate in light mode (white on white would be invisible).
+ */
+const isSeason = () => new Date().getMonth() === 11; // December
+
+const Snowfall = () => {
+  const canvasRef = useRef(null);
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const active = isSeason() && !reduceMotion;
+
+  useEffect(() => {
+    if (!active) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    let width = 0;
+    let height = 0;
+    let flakes = [];
+    let frame = 0;
+
+    const makeFlake = (anyHeight) => ({
+      x: Math.random() * width,
+      y: anyHeight ? Math.random() * height : -10,
+      r: 0.8 + Math.random() * 2.2, // radius px
+      speed: 0.35 + Math.random() * 0.9, // px per frame
+      drift: (Math.random() - 0.5) * 0.4,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.35 + Math.random() * 0.5,
+    });
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.round(Math.min(70, Math.max(25, width / 22)));
+      flakes = Array.from({ length: count }, (_, i) => flakes[i] || makeFlake(true));
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, width, height);
+      const dark = document.documentElement.classList.contains("dark");
+      const rgb = dark ? "255, 255, 255" : "148, 163, 184";
+      for (const f of flakes) {
+        f.phase += 0.01;
+        f.y += f.speed;
+        f.x += f.drift + Math.sin(f.phase) * 0.3;
+        if (f.y > height + 10) Object.assign(f, makeFlake(false));
+        if (f.x > width + 10) f.x = -10;
+        else if (f.x < -10) f.x = width + 10;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb}, ${f.alpha})`;
+        ctx.fill();
+      }
+      frame = requestAnimationFrame(draw);
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+    };
+  }, [active]);
+
+  if (!active) return null;
+  return <canvas ref={canvasRef} className="snowfall" aria-hidden="true" />;
+};
+
+export default Snowfall;

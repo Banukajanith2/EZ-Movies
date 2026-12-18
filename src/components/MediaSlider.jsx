@@ -9,13 +9,16 @@ import { useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 import { srcSet } from "../utils/tmdbImage";
+import { formatDay, isoDay } from "../utils/releases";
+import RemindButton from "./RemindButton";
 import "swiper/css";
 import "swiper/css/navigation";
 
 // Firebase Context & Firestore Modules
 import { useAuth } from "../context/AuthContext";
 
-const SliderCard = ({ item }) => {
+// comingSoon (F13): shows the release date instead of the year, plus a 🔔 reminder chip
+const SliderCard = ({ item, comingSoon = false }) => {
   const navigate = useNavigate();
 
 
@@ -102,6 +105,14 @@ const SliderCard = ({ item }) => {
                   </svg>
                 </button>
 
+                {comingSoon && (
+                  <RemindButton
+                    variant="chip"
+                    knownUpcoming
+                    item={{ id: item.id, type: "movie", title, poster_path: item.poster_path }}
+                  />
+                )}
+
                 <button className="media-card-play-btn" aria-label="Watch Details">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
                     <path fillRule="evenodd" d="M4.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L7.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z" clipRule="evenodd" />
@@ -121,7 +132,11 @@ const SliderCard = ({ item }) => {
         <div className="media-slider-card-info">
           <p className="media-slider-card-title">{title}</p>
           <div className="media-slider-card-meta">
-            {year && <span>{year}</span>}
+            {comingSoon && item.release_date ? (
+              <span className="media-slider-card-date">Out {formatDay(item.release_date)}</span>
+            ) : (
+              year && <span>{year}</span>
+            )}
             {episodeInfo && <><span className="text-gray-600">•</span><span>{episodeInfo}</span></>}
           </div>
         </div>
@@ -139,7 +154,7 @@ const ENDPOINTS = {
   upcoming: `${API_BASE_URL}/movie/upcoming?language=en-US&page=1`,
 };
 
-const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) => {
+const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comingSoon = false }) => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -154,6 +169,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
     indigo: { title: "text-indigo-400", btn: "hover:bg-indigo-600", border: "border-indigo-500", dot: "bg-indigo-500" },
     amber: { title: "text-amber-400", btn: "hover:bg-amber-700", border: "border-amber-600", dot: "bg-amber-500" },
     cyan: { title: "text-cyan-500", btn: "hover:bg-cyan-700", border: "border-cyan-600", dot: "bg-cyan-500" },
+    rose: { title: "text-rose-500", btn: "hover:bg-rose-600", border: "border-rose-500", dot: "bg-rose-500" },
   };
 
   const accent = accentMap[accentColor] || accentMap.indigo;
@@ -180,8 +196,11 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
         if (controller.signal.aborted) return;
         // Endpoints like /tv/popular don't tag items with media_type; take it from the URL (B25)
         const typeFromUrl = /\/tv\//.test(endpoint) ? "tv" : /\/movie\//.test(endpoint) ? "movie" : null;
+        const today = isoDay();
         setItems(
           (data.results || [])
+            // Coming soon: never show a movie that's already out (TMDB dates can shift)
+            .filter((it) => !comingSoon || (it.release_date && it.release_date > today))
             .slice(0, 25)
             .map((it) => ({ ...it, media_type: it.media_type || typeFromUrl || (it.title ? "movie" : "tv") }))
         );
@@ -195,7 +214,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
     };
     fetchItems();
     return () => controller.abort();
-  }, [endpoint, title, retryKey]);
+  }, [endpoint, title, retryKey, comingSoon]);
 
   if (!loading && !failed && items.length === 0) return null;
 
@@ -254,7 +273,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef }) =>
           >
             {items.map((item) => (
               <SwiperSlide key={`${currentUser?.uid || "guest"}-${item.id}`}>
-                <SliderCard item={item} />
+                <SliderCard item={item} comingSoon={comingSoon} />
               </SwiperSlide>
             ))}
           </Swiper>
