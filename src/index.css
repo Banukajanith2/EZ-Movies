@@ -2576,3 +2576,117 @@
 .ab-problem.is-important { color: #f43f5e; }
 .ab-note { @apply line-clamp-2 break-words text-xs italic text-muted; } /* brief: long notes are cut to 2 lines */
 .ab-all { @apply mx-2 mb-2 rounded-lg py-2 text-center text-xs font-semibold transition-colors duration-150 hover:bg-brand-text/5; color: var(--accent); }
+
+/* ==========================================================================
+   Account page (redesigned 2026-12-18): profile banner, section tiles (= tabs), panel.
+   ========================================================================== */
+.acc-page { @apply mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pb-6 sm:px-6 lg:px-10; padding-top: 104px; }
+
+/* Snow (z-2) falls behind the banner, tiles and panel (owner), as on the home rows (z-3). Their backgrounds are
+   opaque mixes with --brand-bg; .acc-page itself must stay free of stacking contexts. */
+.acc-hero, .acc-tile, .acc-panel { position: relative; z-index: 3; }
+
+/* Profile banner: blurred backdrop of a favourite + accent glow, avatar, name, chips */
+.acc-hero { @apply relative overflow-hidden rounded-3xl border border-brand-text/10; background: color-mix(in srgb, var(--brand-text) 3%, var(--brand-bg)); }
+.acc-hero-bg { @apply pointer-events-none absolute inset-0; }
+.acc-hero-bg img { @apply h-full w-full object-cover; filter: blur(22px) saturate(1.3); transform: scale(1.15); opacity: 0.75; }
+.acc-hero-bg::after {
+  content: ""; @apply absolute inset-0;
+  background:
+    radial-gradient(60% 120% at 0% 0%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%),
+    linear-gradient(90deg, color-mix(in srgb, var(--brand-bg) 88%, transparent) 0%, color-mix(in srgb, var(--brand-bg) 45%, transparent) 60%, color-mix(in srgb, var(--brand-bg) 25%, transparent) 100%);
+}
+.acc-hero-body { @apply relative flex flex-col items-center gap-5 p-6 text-center sm:flex-row sm:items-center sm:gap-7 sm:p-8 sm:text-left lg:p-10; }
+.acc-avatar {
+  @apply relative h-24 w-24 shrink-0 overflow-hidden rounded-full sm:h-28 sm:w-28;
+  box-shadow: 0 0 0 4px var(--brand-bg), 0 0 0 6px color-mix(in srgb, var(--accent) 70%, transparent), 0 18px 40px -12px rgba(0, 0, 0, 0.6);
+}
+.acc-avatar img { @apply h-full w-full object-cover; }
+.acc-hero-text { @apply flex min-w-0 flex-1 flex-col gap-1; }
+.acc-kicker { @apply text-[11px] font-bold uppercase tracking-[0.18em]; color: var(--accent); }
+/* Undo the global h1 rule (centred, max-w-4xl, 76px line height) */
+.acc-hero .acc-name { @apply m-0 max-w-none truncate text-3xl font-bold capitalize sm:text-4xl; text-align: inherit; line-height: 1.15; letter-spacing: -0.01em; }
+.acc-email { @apply truncate text-sm text-muted; }
+.acc-chips { @apply mt-3 flex flex-wrap justify-center gap-2 sm:justify-start; }
+.acc-chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-brand-text/85;
+  border: 1px solid color-mix(in srgb, var(--brand-text) 12%, transparent);
+  background: color-mix(in srgb, var(--brand-bg) 55%, transparent);
+  backdrop-filter: blur(6px);
+}
+.acc-chip svg { @apply h-3.5 w-3.5; }
+.acc-logout { @apply shrink-0 self-center; }
+.acc-logout svg { @apply h-4 w-4; }
+
+/* Buttons */
+.acc-btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40; }
+.acc-btn-primary { @apply text-white; background: var(--accent); box-shadow: 0 8px 22px -10px var(--accent); }
+.acc-btn-primary:not(:disabled):hover { filter: brightness(1.1); }
+.acc-btn-ghost { @apply text-brand-text; border: 1px solid color-mix(in srgb, var(--brand-text) 14%, transparent); background: color-mix(in srgb, var(--brand-bg) 50%, transparent); backdrop-filter: blur(6px); }
+.acc-btn-ghost:hover { @apply text-rose-400; border-color: color-mix(in srgb, #f43f5e 45%, transparent); }
+.acc-btn-danger { @apply text-rose-400; border: 1px solid color-mix(in srgb, #f43f5e 35%, transparent); background: color-mix(in srgb, #f43f5e 8%, transparent); }
+.acc-btn-danger:hover { background: color-mix(in srgb, #f43f5e 16%, transparent); }
+
+/* Section tiles = tabs */
+.acc-tiles { @apply grid grid-cols-2 gap-3 lg:grid-cols-4; }
+.acc-tile {
+  @apply relative flex items-center gap-2.5 rounded-2xl border border-brand-text/10 p-3 text-left sm:gap-3 sm:p-4 cursor-pointer transition-all duration-200;
+  background: color-mix(in srgb, var(--brand-text) 3%, var(--brand-bg));
+}
+.acc-tile:hover { @apply -translate-y-0.5; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.acc-tile.is-active {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--brand-bg)), color-mix(in srgb, var(--accent) 6%, var(--brand-bg)));
+  box-shadow: 0 14px 32px -18px var(--accent);
+}
+.acc-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acc-tile-icon { @apply grid h-9 w-9 sm:h-11 sm:w-11 shrink-0 place-items-center rounded-xl text-xl bg-brand-text/5; }
+.acc-tile.is-active .acc-tile-icon { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.acc-tile-text { @apply flex min-w-0 flex-1 flex-col; }
+.acc-tile-label { @apply truncate text-sm font-semibold text-brand-text; }
+.acc-tile-hint { @apply hidden truncate text-xs text-muted sm:block; }
+.acc-tile-count { @apply text-xl sm:text-2xl font-bold tabular-nums text-brand-text/90; }
+.acc-tile.is-active .acc-tile-count { color: var(--accent); }
+
+/* Panel */
+.acc-panel { @apply rounded-3xl border border-brand-text/10 p-5 sm:p-7; background: color-mix(in srgb, var(--brand-text) 2%, var(--brand-bg)); animation: accPanelIn 0.3s ease both; }
+@keyframes accPanelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .acc-panel { animation: none; } }
+.acc-panel-head { @apply mb-6 flex flex-wrap items-end justify-between gap-4; }
+.acc-panel .acc-panel-title { @apply m-0 flex items-center gap-2.5 text-xl font-bold sm:text-2xl; }
+.acc-panel-count { @apply rounded-full px-2.5 py-0.5 text-xs font-bold bg-brand-text/10 text-muted; }
+.acc-panel-sub { @apply mt-1 text-sm text-muted; }
+.acc-seg { @apply inline-flex flex-wrap gap-1 rounded-xl p-1 bg-brand-text/5; }
+.acc-seg-btn { @apply rounded-lg px-3 py-1.5 text-xs font-semibold text-muted cursor-pointer transition-colors duration-150 hover:text-brand-text; }
+.acc-seg-btn.is-on { @apply text-white; background: var(--accent); }
+.acc-grid { @apply grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6; }
+
+/* Empty state */
+.acc-empty { @apply flex flex-col items-center gap-2 rounded-2xl border border-dashed border-brand-text/15 px-6 py-14 text-center; }
+.acc-empty-icon { @apply mb-2 grid h-16 w-16 place-items-center rounded-full text-3xl; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.acc-empty-title { @apply text-base font-semibold text-brand-text; }
+.acc-empty-text { @apply mb-3 max-w-sm text-sm text-muted; }
+
+/* Settings */
+.acc-settings { @apply grid gap-4 lg:grid-cols-2; }
+.acc-card { @apply flex flex-col gap-4 rounded-2xl border border-brand-text/10 p-5 sm:p-6; background: color-mix(in srgb, var(--brand-text) 3%, var(--brand-bg)); }
+.acc-card-row { @apply flex-row flex-wrap items-center justify-between lg:col-span-2; }
+.acc-card-head { @apply flex items-center gap-3; }
+.acc-card-icon { @apply grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.acc-card-icon.is-danger { @apply text-rose-400; background: color-mix(in srgb, #f43f5e 12%, transparent); }
+.acc-card .acc-card-title { @apply m-0 text-base font-semibold; }
+.acc-card-sub { @apply text-xs text-muted; }
+.acc-field { @apply flex flex-col gap-1.5; }
+.acc-field > span { @apply text-xs font-semibold text-muted; }
+.acc-input {
+  @apply w-full rounded-xl px-4 py-2.5 text-sm text-brand-text placeholder:text-muted transition-colors duration-150 disabled:opacity-55;
+  border: 1px solid color-mix(in srgb, var(--brand-text) 12%, transparent);
+  background: var(--brand-bg);
+}
+.acc-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent); }
+.acc-note { @apply rounded-xl p-4 text-sm text-muted bg-brand-text/5; }
+.acc-savebar { @apply flex flex-wrap items-center justify-end gap-3 lg:col-span-2; }
+.acc-savebar > p { @apply mr-auto; }
+.acc-hint { @apply text-xs text-muted; }
+.acc-error { @apply text-sm font-medium text-rose-400; }
+.acc-footer { @apply px-3 pb-2 sm:px-6; }
