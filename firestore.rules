@@ -120,17 +120,20 @@ service cloud.firestore {
     }
 
     // config/site (F18): admin-controlled settings read by EVERY visitor (also logged out, via the REST API).
-    // { servers: [{ label, movie, tv, enabled }], banner: { id, enabled, text, level, link, linkLabel }, hidden: [{ type, id, title }], updatedAt }
+    // { servers: [{ label, movie, tv, enabled }] (max 50 in the list; the admin UI allows 16 on at once, owner), banner: { id, enabled, text, level, link, linkLabel }, hidden: [{ type, id, title }],
+    //   seasonal: { snow: 'auto' | 'on' | 'off' } (Other settings), updatedAt }
     match /config/{docId} {
       allow read: if true;
       allow write: if isAdmin()
         && docId == 'site'
-        && request.resource.data.keys().hasOnly(['servers', 'banner', 'hidden', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['servers', 'banner', 'hidden', 'seasonal', 'updatedAt'])
         && (!('servers' in request.resource.data)
             || (request.resource.data.servers is list && request.resource.data.servers.size() <= 50))
         && (!('hidden' in request.resource.data)
             || (request.resource.data.hidden is list && request.resource.data.hidden.size() <= 2000))
         && (!('banner' in request.resource.data) || request.resource.data.banner is map)
+        && (!('seasonal' in request.resource.data)
+            || (request.resource.data.seasonal is map && request.resource.data.seasonal.size() <= 20))
         && request.resource.data.updatedAt == request.time;
     }
 

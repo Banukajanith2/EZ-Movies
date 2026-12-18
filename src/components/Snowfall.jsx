@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import { useSiteConfig } from "../context/SiteConfigContext";
+import { seasonalActive } from "../constants/seasonal";
 
 /**
  * Light snowfall for the Christmas season (F15, owner's request).
- * Runs only in December (local date), never with prefers-reduced-motion. Layering (see .snowfall in
+ * Admin panel › Other settings (config/site.seasonal.snow): Auto = only in December (local date, the default),
+ * On = always, Off = never. Never with prefers-reduced-motion. Layering (see .snowfall in
  * index.css): over the hero and footer, under the navbar and cards; on watch pages only in the
  * background, behind the player and panels. One canvas, pointer-events: none,
  * ~70 flakes on a wide screen (fewer on phones). requestAnimationFrame pauses on hidden tabs.
@@ -12,13 +15,13 @@ import { useLocation } from "react-router-dom";
  * crossing the hero's edge is gradual. Never on the admin page (owner).
  */
 const HERO_DIM = 0.45;
-const isSeason = () => new Date().getMonth() === 11; // December
 
 const Snowfall = () => {
   const canvasRef = useRef(null);
   const { pathname } = useLocation();
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const active = isSeason() && !reduceMotion && !pathname.startsWith("/admin");
+  const { seasonal } = useSiteConfig();
+  const active = seasonalActive(seasonal, "snow") && !reduceMotion && !pathname.startsWith("/admin");
 
   useEffect(() => {
     if (!active) return;

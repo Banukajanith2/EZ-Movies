@@ -12,8 +12,26 @@ const ACCOUNT_LINKS = [
   { label: "My account", path: "/account" },
 ];
 
-const Footer = () => {
+/** minimal: only the copyright line (admin panel, owner). */
+const Footer = ({ minimal = false }) => {
   const navigate = useNavigate();
+  const bar = (
+    <div className="site-footer-bar">
+      <p>
+        © {new Date().getFullYear()} EZ Movies · Built by{" "}
+        <a
+          href="https://banukajanith2.github.io/Portfolio/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="site-footer-author"
+        >
+          Banuka Janith
+        </a>
+      </p>
+    </div>
+  );
+
+  if (minimal) return <footer className="site-footer site-footer-minimal">{bar}</footer>;
 
   const goTo = (path) => {
     navigate(path);
@@ -104,19 +122,7 @@ const Footer = () => {
         </div>
       </div>
 
-      <div className="site-footer-bar">
-        <p>
-          © {new Date().getFullYear()} EZ Movies · Built by{" "}
-          <a
-            href="https://banukajanith2.github.io/Portfolio/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="site-footer-author"
-          >
-            Banuka Janith
-          </a>
-        </p>
-      </div>
+      {bar}
     </footer>
   );
 };

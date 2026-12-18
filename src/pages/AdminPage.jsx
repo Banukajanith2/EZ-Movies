@@ -12,6 +12,7 @@ import ReportsTab from "../components/admin/ReportsTab";
 import ServersTab from "../components/admin/ServersTab";
 import BannerTab from "../components/admin/BannerTab";
 import HiddenTab from "../components/admin/HiddenTab";
+import SettingsTab from "../components/admin/SettingsTab";
 
 /**
  * /admin — the admin panel (F17, F18). Sidebar sections, the active one in ?tab= (survives Back
@@ -25,6 +26,7 @@ const SECTIONS = [
   { id: "servers", label: "Servers", icon: "🖥️", title: "Streaming servers", sub: "The sources users can pick on watch pages. No redeploy needed." },
   { id: "banner", label: "Banner", icon: "📢", title: "Site banner", sub: "A message under the navbar for every visitor, logged out too." },
   { id: "hidden", label: "Hidden titles", icon: "🚫", title: "Hidden titles", sub: "Titles removed from the whole site." },
+  { id: "settings", label: "Other settings", icon: "⚙️", title: "Other settings", sub: "Seasonal themes and other site-wide switches." },
 ];
 
 const AdminPage = () => {
@@ -88,9 +90,10 @@ const AdminPage = () => {
           {section.id === "servers" && <ServersTab />}
           {section.id === "banner" && <BannerTab />}
           {section.id === "hidden" && <HiddenTab />}
+          {section.id === "settings" && <SettingsTab />}
         </main>
       </div>
-      <div className="adm-footer"><Footer /></div>
+      <div className="adm-footer"><Footer minimal /></div>
     </div>
   );
 };

@@ -1700,6 +1700,7 @@
 }
 
 .site-footer-bar p { @apply text-xs text-muted; }
+.site-footer.site-footer-minimal { @apply mt-10 border-t-0 pt-0; }
 
 .site-footer-author { @apply text-brand-text underline underline-offset-2 hover:no-underline; }
 
@@ -2302,7 +2303,7 @@
 .adm-nav-item.is-active { @apply text-brand-text; background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
 .adm-nav-icon { @apply w-5 text-center text-base leading-none; }
 .adm-nav-label { @apply flex-1 text-left; }
-.adm-nav-badge { @apply min-w-5 rounded-full bg-rose-600 px-1.5 py-px text-center text-[10px] font-bold text-white; }
+.adm-nav-badge { @apply inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold leading-none text-white tabular-nums; }
 .adm-side-foot { @apply hidden px-1 text-[11px] leading-relaxed text-muted break-all; }
 @media (min-width: 1024px) { .adm-side-foot { display: block; } }
 .adm-side-foot b { @apply font-semibold text-brand-text; }
@@ -2394,11 +2395,12 @@
 .adm-switch input:focus-visible + .adm-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 .adm-switch-label { @apply w-6 text-xs font-semibold text-muted; }
 .adm-savebar {
-  @apply sticky bottom-3 z-[4] flex flex-wrap items-center justify-end gap-2 rounded-xl border border-brand-text/10 px-4 py-2.5 text-xs text-muted;
+  @apply flex flex-wrap items-center justify-end gap-2 rounded-xl border border-brand-text/10 px-4 py-2.5 text-xs text-muted;
   background: color-mix(in srgb, var(--brand-text) 4%, var(--brand-bg));
 }
 .adm-savebar > span { @apply mr-auto; }
-.adm-savebar.is-dirty { border-color: color-mix(in srgb, var(--accent) 50%, transparent); @apply text-brand-text; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.5); }
+/* Sticks to the bottom of the window only while there is something to save (owner) */
+.adm-savebar.is-dirty { @apply sticky bottom-3 z-[4]; border-color: color-mix(in srgb, var(--accent) 50%, transparent); @apply text-brand-text; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.5); }
 .adm-savebar .adm-send { @apply py-1.5 text-xs; }
 
 /* Banner preview */
@@ -2451,7 +2453,7 @@
 .adm-item.is-expired { @apply opacity-60; }
 .adm-item-top { @apply flex items-center gap-1.5 flex-wrap; }
 .adm-item-date { @apply ml-auto text-[11px] text-muted; }
-.adm-badge { @apply rounded px-1.5 py-px text-[10px] font-bold uppercase tracking-wide bg-brand-text/10 text-muted; }
+.adm-badge { @apply whitespace-nowrap rounded px-1.5 py-px text-[10px] font-bold uppercase tracking-wide bg-brand-text/10 text-muted; }
 .adm-badge.is-important { @apply bg-rose-500/15 text-rose-500; }
 .adm-badge.is-live { @apply bg-emerald-500/15 text-emerald-500; }
 .adm-item-title { @apply text-sm font-semibold; }
@@ -2494,7 +2496,8 @@
 @media (prefers-reduced-motion: reduce) { .site-banner { animation: none; } }
 
 /* Hidden title's watch page (F18) */
-.title-unavailable { @apply mx-auto flex max-w-lg flex-col items-center px-6 text-center; padding-top: 160px; padding-bottom: 80px; }
+/* Centred in the window: equal room above and below (the navbar is 80px) */
+.title-unavailable { @apply mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 text-center; padding-top: 80px; padding-bottom: 80px; }
 .title-unavailable-icon { @apply text-5xl; }
 .title-unavailable .title-unavailable-heading { @apply mt-4 text-3xl font-bold; line-height: 1.2; }
 .title-unavailable-text { @apply mt-2 text-sm text-muted; }
@@ -2516,3 +2519,30 @@
 .wp-noserver { @apply absolute inset-0 flex flex-col items-center justify-center gap-2 text-center text-sm text-muted; background: #000; }
 .wp-noserver b { @apply text-base text-white; }
 .wp-noserver-spin { @apply h-7 w-7 animate-spin rounded-full border-2 border-white/20; border-top-color: var(--wp-accent, var(--accent)); }
+
+/* Servers: free slots + import from file (F18) */
+.adm-import { @apply flex flex-col gap-3 rounded-xl p-4; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.adm-import-title { @apply text-sm font-semibold; }
+.adm-import-title b { @apply font-semibold; color: var(--accent); }
+.adm-import-list { @apply flex max-h-80 flex-col gap-1 overflow-y-auto; }
+.adm-import-row { @apply flex items-start gap-3 rounded-lg p-2 cursor-pointer hover:bg-brand-text/5; }
+.adm-import-row { @apply items-center cursor-default; }
+.adm-import-list li.is-off .adm-import-text { @apply opacity-55; }
+.adm-import-list li.is-new .adm-import-row { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.adm-import-text b { @apply flex flex-wrap items-center gap-2; }
+.adm-badge-new { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.adm-live-full, .adm-live-full b { @apply text-amber-500; }
+.adm-switch:has(input:disabled) { @apply cursor-not-allowed opacity-45; }
+.adm-import-text { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
+.adm-import-text b { @apply text-sm; }
+.adm-import-text .adm-mono { @apply truncate text-muted; }
+.adm-import-foot { @apply flex flex-wrap items-center justify-end gap-2; }
+.adm-import-foot .adm-hint { @apply mr-auto; }
+.adm-import-foot .adm-send { @apply py-1.5 text-xs; }
+
+/* Admin › Other settings (seasonal themes) */
+.adm-settings { @apply mt-4 flex flex-col gap-2; }
+.adm-setting { @apply flex flex-wrap items-center gap-4 rounded-xl border border-brand-text/10 p-4; }
+.adm-setting-icon { @apply text-2xl leading-none; }
+.adm-setting-text { @apply flex min-w-0 flex-1 flex-col gap-1; }
+.adm-setting-text b { @apply flex flex-wrap items-center gap-2 text-sm font-semibold; }

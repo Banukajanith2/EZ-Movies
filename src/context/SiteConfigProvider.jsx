@@ -64,6 +64,7 @@ export const SiteConfigProvider = ({ children }) => {
       servers: activeServers(serverTemplates),
       serverTemplates,
       banner: config.banner || null,
+      seasonal: config.seasonal || null, // { snow: "auto" | "on" | "off" } (constants/seasonal.js)
       hidden,
       isHidden: (type, id) => hiddenKeys.has(`${type}-${Number(id)}`),
       reload,

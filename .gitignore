@@ -30,3 +30,6 @@ CLAUDE.md
 
 # Local test screenshots and scripts
 tests/
+
+# Fake server list for testing the admin import (local only)
+servers.txt
