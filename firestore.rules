@@ -69,6 +69,19 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time;
       }
 
+      // watched/tv-{id} (F16): { id, type: 'tv', episodes: ["S1E3", ...], updatedAt }
+      match /watched/{entryId} {
+        allow read, delete: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && changedKeys().hasOnly(['id', 'type', 'episodes', 'updatedAt'])
+          && request.resource.data.type == 'tv'
+          && request.resource.data.id is int
+          && entryId == 'tv-' + string(request.resource.data.id)
+          && request.resource.data.episodes is list
+          && request.resource.data.episodes.size() <= 10000
+          && request.resource.data.updatedAt == request.time;
+      }
+
       // reminders/{type-id} (F13): { id, type, title, poster_path, createdAt, seen }
       // seen = what the user has already read: latest episode code ("S2E5") for TV, "released" for movies.
       match /reminders/{entryId} {

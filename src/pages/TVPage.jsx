@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useSearchParams, Navigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useLocation, Navigate } from "react-router-dom";
 import { idFromSlug } from "../utils/slug";
 import { SERVERS, savedServerIndex, saveServer } from "../constants/servers";
 import { usePageReady } from "../hooks/usePageReady";
@@ -27,6 +27,10 @@ import RailTabs from "../components/RailTabs";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { srcSet } from "../utils/tmdbImage";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import { useWatchedEpisodes } from "../hooks/useWatchedEpisodes";
+import { useReminders } from "../context/RemindersContext";
+import { useToast } from "../context/ToastContext";
+import { episodeCode, isoDay, parseEpisodeCode } from "../utils/releases";
 
 
 const TVPage = () => {
@@ -67,6 +71,12 @@ const TVPage = () => {
   const playerRef = useRef(null);
   const actionsRef = useRef({});
   const [showShortcuts, setShowShortcuts] = useState(false);
+
+  // Watched ticks (F16) + reminders, so ticking the newest episode also clears its bell update
+  const watchedApi = useWatchedEpisodes(idFromSlug(slug));
+  const reminders = useReminders();
+  const { showToast } = useToast();
+  const location = useLocation();
 
   useKeyboardShortcuts({
     k: () => actionsRef.current.play?.(),
@@ -273,6 +283,42 @@ const TVPage = () => {
 
   const activeEpisode = episodesList.find((ep) => ep.episode_number === selectedEpisode);
 
+  /* ── Watched ticks (F16) ── */
+  const today = isoDay();
+  const isAired = (ep) => !!ep.air_date && ep.air_date <= today;
+  const seasonCodes = episodesList.filter(isAired).map((ep) => episodeCode(selectedSeason, ep.episode_number));
+  const seasonWatched = episodesList.filter((ep) => watchedApi.isWatched(selectedSeason, ep.episode_number)).length;
+  const seasonAllWatched = seasonCodes.length > 0 && seasonCodes.every((c) => watchedApi.watched.has(c));
+  const totalEpisodes = standardSeasons.reduce((n, s) => n + (s.episode_count || 0), 0);
+  const totalWatched = Math.min(
+    totalEpisodes,
+    [...watchedApi.watched].filter((c) => {
+      const p = parseEpisodeCode(c);
+      return p && standardSeasons.some((s) => s.season_number === p.season);
+    }).length
+  );
+
+  const changeWatched = async (codes, value) => {
+    if (!watchedApi.enabled) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+    try {
+      await watchedApi.setWatched(codes, value);
+      // Watching the newest episode means the "new episode" reminder is no longer news
+      const update = value && reminders?.updates.find((u) => u.key === `tv-${tvShow.id}` && u.unread);
+      if (update && codes.includes(update.seenValue)) reminders.markRead(update).catch(() => {});
+    } catch (error) {
+      console.error("Couldn't save watched episodes:", error);
+      showToast("Couldn't save your watched episodes. Please try again.", "error");
+    }
+  };
+
+  // Owner: moving on with Next / N / the Up next strip ticks the episode you leave, if it was playing
+  const leaveEpisode = () => {
+    if (showPlayer && watchedApi.enabled) changeWatched([episodeCode(selectedSeason, selectedEpisode)], true);
+  };
+
 
   // Fact list in the details block (year, seasons and language are in its metadata line)
   const facts = [
@@ -326,8 +372,11 @@ const TVPage = () => {
     fullscreen: toggleFullscreen,
     nextSource: () => handleServerChange((activeServer + 1) % SERVERS.length),
     reload: () => showPlayer && setReloadKey((k) => k + 1),
-    nextEpisode: () =>
-      selectedEpisode < seasonEpisodeCount && handleEpisodeSelect(selectedEpisode + 1),
+    nextEpisode: () => {
+      if (selectedEpisode >= seasonEpisodeCount) return;
+      leaveEpisode();
+      handleEpisodeSelect(selectedEpisode + 1);
+    },
     prevEpisode: () => selectedEpisode > 1 && handleEpisodeSelect(selectedEpisode - 1),
   };
 
@@ -452,7 +501,10 @@ const TVPage = () => {
                   </button>
                   <button
                     className="wp-ghost-btn"
-                    onClick={() => handleEpisodeSelect(Math.min(seasonEpisodeCount, selectedEpisode + 1))}
+                    onClick={() => {
+                      leaveEpisode();
+                      handleEpisodeSelect(Math.min(seasonEpisodeCount, selectedEpisode + 1));
+                    }}
                     disabled={selectedEpisode >= seasonEpisodeCount}
                     title="Next episode"
                   >
@@ -494,6 +546,7 @@ const TVPage = () => {
                 variant="strip"
                 episode={tvShow.next_episode_to_air}
                 onSelect={(season, episode) => {
+                  leaveEpisode();
                   setSelectedSeason(season);
                   setSelectedEpisode(episode);
                   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -542,17 +595,41 @@ const TVPage = () => {
                       )}
                     </select>
 
+                    {watchedApi.enabled && totalEpisodes > 0 && (
+                      <div className="wp-progress">
+                        <div className="wp-progress-bar" aria-hidden="true">
+                          <span style={{ width: `${Math.round((totalWatched / totalEpisodes) * 100)}%` }} />
+                        </div>
+                        <div className="wp-progress-row">
+                          <span className="wp-progress-text">
+                            <b>{totalWatched}/{totalEpisodes}</b> watched
+                            <span className="wp-progress-season">
+                              {" "}· Season {selectedSeason}: {seasonWatched}/{episodesList.length || seasonEpisodeCount}
+                            </span>
+                          </span>
+                          {seasonCodes.length > 0 && (
+                            <button type="button" className="wp-progress-btn" onClick={() => changeWatched(seasonCodes, !seasonAllWatched)}>
+                              {seasonAllWatched ? "Unmark season" : "Mark season watched"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
                     <div className="wp-eplist">
                       {episodesLoading ? (
                         Array.from({ length: 5 }).map((_, i) => (
                           <div key={i} className="wp-ep-skeleton" />
                         ))
                       ) : episodesList.length > 0 ? (
-                        episodesList.map((ep) => (
+                        episodesList.map((ep) => {
+                          const code = episodeCode(selectedSeason, ep.episode_number);
+                          const watched = watchedApi.watched.has(code);
+                          return (
+                          <div key={ep.id} className={`wp-ep-row ${watched ? "is-watched" : ""}`}>
                           <button
-                            key={ep.id}
                             onClick={() => handleEpisodeSelect(ep.episode_number)}
-                            className={`wp-ep ${selectedEpisode === ep.episode_number ? "is-active" : ""}`}
+                            className={`wp-ep ${selectedEpisode === ep.episode_number ? "is-active" : ""} ${isAired(ep) ? "has-tick" : ""}`}
                           >
                             <span className="wp-ep-thumb">
                               {ep.still_path ? (
@@ -583,7 +660,23 @@ const TVPage = () => {
                               )}
                             </span>
                           </button>
-                        ))
+                          {isAired(ep) && (
+                            <button
+                              type="button"
+                              className={`wp-ep-tick ${watched ? "is-on" : ""}`}
+                              onClick={() => changeWatched([code], !watched)}
+                              aria-pressed={watched}
+                              aria-label={watched ? `Mark episode ${ep.episode_number} as not watched` : `Mark episode ${ep.episode_number} as watched`}
+                              title={watched ? "Watched (click to undo)" : "Mark as watched"}
+                            >
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="m5 12.5 4.5 4.5L19 7.5" />
+                              </svg>
+                            </button>
+                          )}
+                          </div>
+                          );
+                        })
                       ) : (
                         Array.from({ length: seasonEpisodeCount }, (_, i) => i + 1).map((num) => (
                           <button

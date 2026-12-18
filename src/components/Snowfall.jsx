@@ -7,7 +7,10 @@ import { useEffect, useRef } from "react";
  * background, behind the player and panels. One canvas, pointer-events: none,
  * ~70 flakes on a wide screen (fewer on phones). requestAnimationFrame pauses on hidden tabs.
  * Flakes are white in dark mode and pale slate in light mode (white on white would be invisible).
+ * Over the home hero they fade to HERO_DIM of their opacity (owner: less bright there), eased so
+ * crossing the hero's edge is gradual.
  */
+const HERO_DIM = 0.45;
 const isSeason = () => new Date().getMonth() === 11; // December
 
 const Snowfall = () => {
@@ -32,6 +35,7 @@ const Snowfall = () => {
       drift: (Math.random() - 0.5) * 0.4,
       phase: Math.random() * Math.PI * 2,
       alpha: 0.35 + Math.random() * 0.5,
+      dim: 1, // eased opacity factor (HERO_DIM over the hero)
     });
 
     const resize = () => {
@@ -49,6 +53,7 @@ const Snowfall = () => {
       ctx.clearRect(0, 0, width, height);
       const dark = document.documentElement.classList.contains("dark");
       const rgb = dark ? "255, 255, 255" : "148, 163, 184";
+      const hero = document.querySelector(".hero-section")?.getBoundingClientRect();
       for (const f of flakes) {
         f.phase += 0.01;
         f.y += f.speed;
@@ -58,7 +63,9 @@ const Snowfall = () => {
         else if (f.x < -10) f.x = width + 10;
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb}, ${f.alpha})`;
+        const overHero = hero && f.x >= hero.left && f.x <= hero.right && f.y >= hero.top && f.y <= hero.bottom;
+        f.dim += ((overHero ? HERO_DIM : 1) - f.dim) * 0.08;
+        ctx.fillStyle = `rgba(${rgb}, ${f.alpha * f.dim})`;
         ctx.fill();
       }
       frame = requestAnimationFrame(draw);

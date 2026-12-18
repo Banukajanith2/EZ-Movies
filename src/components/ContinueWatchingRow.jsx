@@ -4,7 +4,8 @@ import { Navigation } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
 import { useAuth } from "../context/AuthContext";
-import { getContinueWatching } from "../firebase/useFirestore";
+import { getContinueWatching, removeContinueWatching } from "../firebase/useFirestore";
+import { useToast } from "../context/ToastContext";
 import { adaptStoredMediaItem } from "../utils/mediaAdapter";
 import MovieCard from "./MovieCard";
 import TvCard from "./TvCard";
@@ -24,6 +25,21 @@ const ContinueWatchingRow = () => {
   const { currentUser } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
+
+  // × on a card: hide it at once, put it back if the delete fails
+  const handleRemove = async (item) => {
+    const key = `${item.type}-${item.id}`;
+    setItems((list) => list.filter((it) => `${it.type}-${it.id}` !== key));
+    try {
+      await removeContinueWatching(currentUser.uid, item.type, item.id);
+      showToast(`Removed "${item.title}" from Continue watching`);
+    } catch (error) {
+      console.error("Couldn't remove from Continue watching:", error);
+      showToast("Couldn't remove it. Please try again.", "error");
+      getContinueWatching(currentUser.uid, 12).then(setItems).catch(() => {});
+    }
+  };
 
   useEffect(() => {
     if (!currentUser) {
@@ -69,9 +85,22 @@ const ContinueWatchingRow = () => {
               const adapted = adaptStoredMediaItem(item);
               return (
                 <SwiperSlide key={`${item.type}-${item.id}`}>
-                  {item.type === "tv" ? (
-                    <TvCard tvShow={adapted} resume={item.season ? { season: item.season, episode: item.episode } : null} />
-                  ) : <MovieCard movie={adapted} />}
+                  <div className="cw-card">
+                    {item.type === "tv" ? (
+                      <TvCard tvShow={adapted} resume={item.season ? { season: item.season, episode: item.episode } : null} />
+                    ) : <MovieCard movie={adapted} />}
+                    <button
+                      type="button"
+                      className="cw-remove"
+                      onClick={() => handleRemove(item)}
+                      aria-label={`Remove ${item.title} from Continue watching`}
+                      title="Remove from Continue watching"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
                 </SwiperSlide>
               );
             })}

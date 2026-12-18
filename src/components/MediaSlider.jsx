@@ -29,6 +29,7 @@ const SliderCard = ({ item, comingSoon = false }) => {
   const isTV = !item.title && item.name;
   const rating = item.vote_average;
   const episodeInfo = item.episode_count ? `${item.episode_count} eps` : null;
+  const releaseDay = item.release_date || item.first_air_date;
 
 
 
@@ -109,7 +110,7 @@ const SliderCard = ({ item, comingSoon = false }) => {
                   <RemindButton
                     variant="chip"
                     knownUpcoming
-                    item={{ id: item.id, type: "movie", title, poster_path: item.poster_path }}
+                    item={{ id: item.id, type: isMovie ? "movie" : "tv", title, poster_path: item.poster_path }}
                   />
                 )}
 
@@ -132,8 +133,10 @@ const SliderCard = ({ item, comingSoon = false }) => {
         <div className="media-slider-card-info">
           <p className="media-slider-card-title">{title}</p>
           <div className="media-slider-card-meta">
-            {comingSoon && item.release_date ? (
-              <span className="media-slider-card-date">Out {formatDay(item.release_date)}</span>
+            {comingSoon && releaseDay ? (
+              <span className="media-slider-card-date">
+                {isMovie ? "Out" : "Premieres"} {formatDay(releaseDay)}
+              </span>
             ) : (
               year && <span>{year}</span>
             )}
@@ -184,6 +187,9 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
     [viewRef, sectionRef]
   );
 
+  // A string, so a list passed inline doesn't refetch on every render
+  const endpointKey = Array.isArray(endpoint) ? endpoint.join("|") : endpoint;
+
   useEffect(() => {
     const controller = new AbortController();
     const fetchItems = async () => {
@@ -192,18 +198,28 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
       try {
         // Throws on TMDB error payloads (401, 429…) instead of treating them as an empty
         // list. Recommendations are prefetched on watch pages (P3).
-        const data = await tmdbJson(endpoint, { signal: controller.signal });
+        // `endpoint` may be a list (Coming soon: movies + TV); the lists are merged alternately
+        const urls = endpointKey.split("|");
+        const pages = await Promise.all(urls.map((url) => tmdbJson(url, { signal: controller.signal })));
         if (controller.signal.aborted) return;
-        // Endpoints like /tv/popular don't tag items with media_type; take it from the URL (B25)
-        const typeFromUrl = /\/tv\//.test(endpoint) ? "tv" : /\/movie\//.test(endpoint) ? "movie" : null;
         const today = isoDay();
-        setItems(
-          (data.results || [])
-            // Coming soon: never show a movie that's already out (TMDB dates can shift)
-            .filter((it) => !comingSoon || (it.release_date && it.release_date > today))
-            .slice(0, 25)
-            .map((it) => ({ ...it, media_type: it.media_type || typeFromUrl || (it.title ? "movie" : "tv") }))
-        );
+        const lists = pages.map((data, i) => {
+          // Endpoints like /tv/popular don't tag items with media_type; take it from the URL (B25)
+          const typeFromUrl = /\/tv(\/|\?)/.test(urls[i]) ? "tv" : /\/movie(\/|\?)/.test(urls[i]) ? "movie" : null;
+          return (data.results || [])
+            // Coming soon: never show a title that's already out (TMDB dates can shift); skip ones without a poster
+            .filter((it) => {
+              if (!comingSoon) return true;
+              const day = it.release_date || it.first_air_date;
+              return day && day > today && it.poster_path;
+            })
+            .map((it) => ({ ...it, media_type: it.media_type || typeFromUrl || (it.title ? "movie" : "tv") }));
+        });
+        const merged = [];
+        for (let i = 0; merged.length < 25 && lists.some((l) => i < l.length); i++) {
+          lists.forEach((l) => l[i] && merged.push(l[i]));
+        }
+        setItems(merged.slice(0, 25));
       } catch (error) {
         if (controller.signal.aborted) return;
         console.error(`Error fetching ${title}:`, error);
@@ -214,7 +230,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
     };
     fetchItems();
     return () => controller.abort();
-  }, [endpoint, title, retryKey, comingSoon]);
+  }, [endpointKey, title, retryKey, comingSoon]);
 
   if (!loading && !failed && items.length === 0) return null;
 

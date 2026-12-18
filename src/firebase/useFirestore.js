@@ -190,3 +190,28 @@ export const markReminderSeen = async (userId, type, id, seen) => {
   const { fs, db } = await loadFirestore();
   await fs.setDoc(reminderRef(fs, db, userId, type, id), { seen }, { merge: true });
 };
+
+// Remove one title from Continue watching (the × on its card). Throws on failure.
+export const removeContinueWatching = async (userId, type, id) => {
+  const { fs, db } = await loadFirestore();
+  await fs.deleteDoc(fs.doc(db, "users", userId, "continueWatching", `${type}-${Number(id)}`));
+};
+
+/**
+ * WATCHED EPISODES (F16): users/{uid}/watched/tv-{id} = { id, type: "tv", episodes: ["S1E3", ...], updatedAt }.
+ * One doc per show; codes are added / removed with arrayUnion / arrayRemove. Throws on failure.
+ */
+export const setEpisodesWatched = async (userId, showId, codes, watched) => {
+  if (!codes.length) return;
+  const { fs, db } = await loadFirestore();
+  await fs.setDoc(
+    fs.doc(db, "users", userId, "watched", `tv-${Number(showId)}`),
+    {
+      id: Number(showId),
+      type: "tv",
+      episodes: (watched ? fs.arrayUnion : fs.arrayRemove)(...codes),
+      updatedAt: fs.serverTimestamp(),
+    },
+    { merge: true }
+  );
+};

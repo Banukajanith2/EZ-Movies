@@ -120,3 +120,11 @@ export const getReleaseStatus = (type, id, opts) =>
 export const comingSoonEndpoint = () =>
   `${API_BASE_URL}/discover/movie?language=en-US&include_adult=false&sort_by=popularity.desc` +
   `&primary_release_date.gte=${isoDay(1)}&primary_release_date.lte=${isoDay(183)}&page=1`;
+
+/** Same window for TV (owner, 2026-12-18): the most popular new series whose first episode is still ahead. */
+export const comingSoonTvEndpoint = () =>
+  `${API_BASE_URL}/discover/tv?language=en-US&include_adult=false&include_null_first_air_dates=false&sort_by=popularity.desc` +
+  `&first_air_date.gte=${isoDay(1)}&first_air_date.lte=${isoDay(183)}&page=1`;
+
+/** Both Coming soon queries; MediaSlider merges them, alternating movie / TV. */
+export const comingSoonEndpoints = () => [comingSoonEndpoint(), comingSoonTvEndpoint()];

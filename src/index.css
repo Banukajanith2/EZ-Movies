@@ -531,7 +531,7 @@
 /* ==========================================================================
    THEATRICAL HERO SWIPER
    ========================================================================== */
-/* z-1: above the page pattern, under the snow (z-2, F15) */
+/* z-1: above the page pattern, under the snow (z-2, F15); flakes are drawn fainter over it */
 .hero-section {
   @apply w-full relative z-[1];
   margin-top: 80px;
@@ -1182,6 +1182,60 @@
   color: var(--wp-accent);
 }
 .wp-ep-skeleton { @apply h-[66px] rounded-xl bg-brand-text/5 animate-pulse; }
+
+/* Continue watching: × remove (F16). Shown on hover / focus; always on touch screens */
+.cw-card { @apply relative; }
+.cw-remove {
+  @apply absolute top-2 left-2 z-[5] w-7 h-7 rounded-full grid place-items-center text-white cursor-pointer;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+.cw-remove svg { @apply w-3.5 h-3.5; }
+.cw-card:hover .cw-remove, .cw-remove:focus-visible { opacity: 1; }
+.cw-remove:hover { background: #e11d48; }
+.cw-remove:active { transform: scale(0.9); }
+@media (hover: none) { .cw-remove { opacity: 1; } }
+
+/* Watched ticks (F16): a round tick at the right of each aired episode, progress above the list */
+.wp-ep-row { @apply relative; }
+.wp-ep-row > .wp-ep { @apply w-full; }
+.wp-ep.has-tick { padding-right: 44px; }
+.wp-ep-tick {
+  @apply absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full grid place-items-center cursor-pointer;
+  color: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--brand-text) 28%, transparent);
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+.wp-ep-tick svg { @apply w-3.5 h-3.5; }
+.wp-ep-tick:hover { border-color: #10b981; color: #10b981; }
+.wp-ep-tick:active { transform: translateY(-50%) scale(0.9); }
+.wp-ep-tick.is-on { background: #10b981; border-color: #10b981; color: #fff; }
+.wp-ep-tick.is-on:hover { background: #059669; border-color: #059669; color: #fff; }
+.wp-ep-tick:focus-visible { outline: 2px solid var(--wp-accent); outline-offset: 2px; }
+.wp-ep-row.is-watched .wp-ep-thumb img { opacity: 0.55; }
+.wp-ep-row.is-watched .wp-ep-title { @apply text-muted; }
+
+.wp-progress { @apply mt-3; }
+.wp-progress-bar {
+  @apply h-1.5 rounded-full overflow-hidden;
+  background: color-mix(in srgb, var(--brand-text) 10%, transparent);
+}
+.wp-progress-bar span {
+  @apply block h-full rounded-full;
+  background: #10b981;
+  transition: width 0.4s ease;
+}
+.wp-progress-row { @apply flex items-center justify-between gap-2 mt-2; }
+.wp-progress-text { @apply text-[12px] text-muted min-w-0 truncate; }
+.wp-progress-text b { @apply text-brand-text font-semibold; }
+.wp-progress-btn {
+  @apply shrink-0 text-[11px] font-semibold rounded-full px-2.5 py-1 cursor-pointer transition-colors duration-200;
+  color: #10b981;
+  background: color-mix(in srgb, #10b981 12%, transparent);
+}
+.wp-progress-btn:hover { background: color-mix(in srgb, #10b981 22%, transparent); }
 
 /* ── Title details (F6): poster + info card under the player, movie & TV ──
    One framed card; info column sized to sit level with the poster. `td-` = TitleDetails.jsx.
