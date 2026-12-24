@@ -3,6 +3,7 @@ import { usePageReady } from "../hooks/usePageReady";
 import { useSearchParams } from "react-router-dom";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { useRecentSearches } from "../hooks/useRecentSearches";
 import Navbar from "../components/Navbar";
 import MovieCard from "../components/MovieCard";
 import TvCard from "../components/TvCard";
@@ -198,7 +199,9 @@ const SearchPage = () => {
   }, [paramsKey]);
 
   // A new search is its own history entry, so Back returns to the previous search
+  const { addTerm } = useRecentSearches();
   const handleSearch = () => {
+    addTerm(inputValue); // recent searches in the navbar search box (F24)
     setSearchParams(buildParams({
       query: inputValue, mediaType, selectedGenre, rating, yearRange, language, sortBy, page: 1,
     }));

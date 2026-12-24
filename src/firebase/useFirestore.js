@@ -341,6 +341,19 @@ export const markAnnouncementsRead = async (userId, ids, replaceWith = null) => 
   );
 };
 
+/**
+ * RECENT SEARCHES (F24): stores change(list) on the user doc. `current` = the list if it's already
+ * loaded, or null to read it first.
+ */
+export const saveRecentSearches = async (userId, change, current) => {
+  const { fs, db } = await loadFirestore();
+  const ref = fs.doc(db, "users", userId);
+  const list = current ?? ((await fs.getDoc(ref)).data()?.recentSearches || []);
+  const next = change(list);
+  if (next.length === list.length && next.every((t, i) => t === list[i])) return; // nothing new
+  await fs.setDoc(ref, { recentSearches: next }, { merge: true });
+};
+
 /** SITE CONFIG (F18): admin-only write of config/site (servers, banner, hidden). Merges the given fields. */
 export const saveSiteConfig = async (fields) => {
   const { fs, db } = await loadFirestore();

@@ -6,7 +6,9 @@ import { useDebounce } from "../hooks/useDebounce";
 import { useAuth } from "../context/AuthContext"; 
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { useRecentSearches } from "../hooks/useRecentSearches";
 import SearchResultRow from "./SearchResultRow";
+import RecentSearches from "./RecentSearches";
 import NotificationBell from "./NotificationBell";
 import AdminBell from "./AdminBell";
 import DefaultAvatar from "./DefaultAvatar";
@@ -45,6 +47,10 @@ const Navbar = () => {
   
   const inputRef = useRef(null);
   const debouncedSearchTerm = useDebounce(searchTerm, 700);
+  // Recent searches (F24): a clicked term is searched at once, without the typing delay
+  const { terms: recentTerms, addTerm, removeTerm, clearTerms } = useRecentSearches();
+  const [pickedTerm, setPickedTerm] = useState("");
+  const query = !searchTerm.trim() ? "" : pickedTerm === searchTerm ? searchTerm : debouncedSearchTerm;
 
   // --- Theme State & Logic ---
   const [darkMode, setDarkMode] = useState(() => {
@@ -76,10 +82,10 @@ const Navbar = () => {
     return rawName.trim().split(/[\s._-]+/)[0];
   };
 
-  // One request per debounced term. The cleanup aborts the previous request, so a
+  // One request per term (`query`). The cleanup aborts the previous request, so a
   // slow response for an older term can never replace the results for the newer one.
   useEffect(() => {
-    if (!debouncedSearchTerm) {
+    if (!query) {
       setSearchResults([]);
       setErrorMessage("");
       return;
@@ -91,7 +97,7 @@ const Navbar = () => {
       setErrorMessage("");
       try {
         const data = await tmdbJson(
-          `${API_BASE_URL}/search/multi?query=${encodeURIComponent(debouncedSearchTerm)}&language=en-US`,
+          `${API_BASE_URL}/search/multi?query=${encodeURIComponent(query)}&language=en-US`,
           { signal: controller.signal }
         );
         if (controller.signal.aborted) return;
@@ -111,7 +117,7 @@ const Navbar = () => {
 
     fetchSearch();
     return () => controller.abort();
-  }, [debouncedSearchTerm]);
+  }, [query]);
 
   // Outside click or Esc closes the bell / account menu (the search closes from its own blurred backdrop)
   useEffect(() => {
@@ -150,7 +156,7 @@ const Navbar = () => {
   useEffect(() => {
     if (!searchOpen) return;
     const t = setTimeout(() => inputRef.current?.focus(), 50);
-    const onKey = (e) => e.key === "Escape" && closeSearch();
+    const onKey = (e) => e.key === "Escape" && closeSearchRef.current();
     document.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(t);
@@ -158,11 +164,28 @@ const Navbar = () => {
     };
   }, [searchOpen]);
 
-  const closeSearch = () => {
+  // Every way out of the search saves the term: the one passed in (Enter, Show all), else the typed
+  // one if its results are showing. Half-typed words and terms without results aren't saved (F24).
+  const closeSearch = (term) => {
+    if (typeof term === "string") addTerm(term);
+    else if (searchResults.length && query === searchTerm) addTerm(searchTerm);
     setSearchOpen(false);
     setSearchTerm("");
+    setPickedTerm("");
     setSearchResults([]);
     setErrorMessage("");
+  };
+
+  // The Esc listener is added once per opening; this gives it the current closeSearch
+  const closeSearchRef = useRef(closeSearch);
+  useEffect(() => {
+    closeSearchRef.current = closeSearch;
+  });
+
+  const pickRecent = (term) => {
+    setPickedTerm(term);
+    setSearchTerm(term);
+    inputRef.current?.focus();
   };
 
   const handleToggleTheme = () => {
@@ -347,7 +370,7 @@ const Navbar = () => {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && searchTerm.trim()) {
                     navigate(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
-                    closeSearch();
+                    closeSearch(searchTerm);
                   }
                 }}
                 placeholder="Search movies & shows..."
@@ -361,7 +384,11 @@ const Navbar = () => {
               </button>
             </div>
 
-            {searchOpen && debouncedSearchTerm && (
+            {searchOpen && !searchTerm.trim() && (
+              <RecentSearches terms={recentTerms} onPick={pickRecent} onRemove={removeTerm} onClear={clearTerms} />
+            )}
+
+            {searchOpen && query && (
               <div className="navbar-search-dropdown">
                 {isLoading ? (
                   <p className="text-center py-5 text-gray-400 text-sm">Searching...</p>
@@ -381,7 +408,7 @@ const Navbar = () => {
                         className="nav-search-showall"
                         onClick={() => {
                           navigate(`/search?q=${encodeURIComponent(searchTerm)}`);
-                          closeSearch();
+                          closeSearch(searchTerm);
                         }}
                       >
                         Show All Results →

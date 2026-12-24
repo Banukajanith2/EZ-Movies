@@ -26,7 +26,8 @@ service cloud.firestore {
         : request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // users/{uid}: { favoriteMovies: number[], favoriteTvShows: number[], readAnnouncements: string[] }
+    // users/{uid}: { favoriteMovies: number[], favoriteTvShows: number[], readAnnouncements: string[],
+    //               recentSearches: string[] (F24: last 10 search terms) }
     match /users/{userId} {
       function validIdList(key) {
         return !(key in changedKeys())
@@ -35,7 +36,11 @@ service cloud.firestore {
 
       allow read, delete: if isOwner(userId);
       allow create, update: if isOwner(userId)
-        && changedKeys().hasOnly(['favoriteMovies', 'favoriteTvShows', 'readAnnouncements'])
+        && changedKeys().hasOnly(['favoriteMovies', 'favoriteTvShows', 'readAnnouncements', 'recentSearches'])
+        && (!('recentSearches' in changedKeys())
+            || (request.resource.data.recentSearches is list
+                && request.resource.data.recentSearches.size() <= 10
+                && request.resource.data.recentSearches.join('').size() <= 1000))
         && validIdList('favoriteMovies')
         && validIdList('favoriteTvShows')
         && (!('readAnnouncements' in changedKeys())

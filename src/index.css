@@ -478,6 +478,22 @@
   .sr-overview { @apply line-clamp-2; }
 }
 
+/* Recent searches under the empty search box (F24): YouTube-style rows, no panel behind them (owner), like the results */
+.nav-search-panel .nav-recent ul { @apply pr-0; }
+.nav-recent-row { @apply flex items-center rounded-xl transition-colors duration-150 hover:bg-brand-text/10; }
+.nav-recent-term { @apply flex min-w-0 flex-1 items-center gap-4 rounded-xl py-2.5 pl-4 pr-2 text-left text-base font-semibold text-brand-text cursor-pointer; }
+.nav-recent-term span { @apply truncate; }
+.nav-recent-term svg { @apply h-[22px] w-[22px] shrink-0; }
+.nav-recent-remove { @apply mr-3 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted cursor-pointer transition duration-150 hover:text-brand-text hover:bg-brand-text/10; }
+.nav-recent-remove svg { @apply h-4 w-4; }
+.nav-recent-clear { @apply mx-auto mt-1 block rounded-full px-3 py-1.5 text-xs font-semibold text-muted cursor-pointer transition-colors duration-150 hover:text-accent; }
+.nav-recent-term:focus-visible, .nav-recent-remove:focus-visible, .nav-recent-clear:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+/* With a mouse the × shows on hover or keyboard focus; touch screens always show it */
+@media (hover: hover) {
+  .nav-recent-remove { opacity: 0; }
+  .nav-recent-row:hover .nav-recent-remove, .nav-recent-remove:focus-visible { opacity: 1; }
+}
+
 .nav-search-showall {
   @apply mx-auto mt-3 block rounded-full border border-brand-text/15 bg-brand-text/5 px-5 py-2 text-sm font-semibold text-brand-text cursor-pointer transition-colors duration-200;
 }
