@@ -7,6 +7,11 @@
     <link rel="icon" type="image/svg+xml" href="/EZ-Movies/icon.svg" />
     <link rel="icon" type="image/png" href="/EZ-Movies/icons8-film-reel-40.png" />
 
+    <!-- Connect to TMDB while the app is still loading (A6). crossorigin only for the API: fetch()
+         and plain <img> use separate connections. -->
+    <link rel="preconnect" href="https://api.themoviedb.org" crossorigin />
+    <link rel="preconnect" href="https://image.tmdb.org" />
+
     <!-- Fonts (P9): linked here instead of a CSS @import, so the browser fetches them in
          parallel with the app instead of after it. Weights 300–900 cover every class used. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -90,12 +95,12 @@
         }
       }(window.location));
     </script>
-    <script type="module" crossorigin src="/EZ-Movies/assets/index-BoUuwcUR.js"></script>
+    <script type="module" crossorigin src="/EZ-Movies/assets/index-gBn8CtX5.js"></script>
     <link rel="modulepreload" crossorigin href="/EZ-Movies/assets/react-L0-sAksR.js">
-    <link rel="modulepreload" crossorigin href="/EZ-Movies/assets/firebase-qPG-nZw6.js">
+    <link rel="modulepreload" crossorigin href="/EZ-Movies/assets/firebase-Dx6Bg4u6.js">
     <link rel="modulepreload" crossorigin href="/EZ-Movies/assets/swiper-B0e3mBzy.js">
     <link rel="stylesheet" crossorigin href="/EZ-Movies/assets/swiper-DI0IShbb.css">
-    <link rel="stylesheet" crossorigin href="/EZ-Movies/assets/index-IRZWb-s3.css">
+    <link rel="stylesheet" crossorigin href="/EZ-Movies/assets/index-DmIum_Og.css">
   </head>
   <body>
     <div id="root"></div>
