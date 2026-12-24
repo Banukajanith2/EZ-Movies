@@ -7,6 +7,7 @@ import { useRecentSearches } from "../hooks/useRecentSearches";
 import Navbar from "../components/Navbar";
 import MovieCard from "../components/MovieCard";
 import TvCard from "../components/TvCard";
+import PersonCard from "../components/PersonCard";
 import { MovieCardSkeletonGrid } from "../components/MovieCardSkeleton";
 import Footer from "../components/Footer";
 import Pagination from "../components/Pagination";
@@ -53,9 +54,11 @@ const FilterSelect = ({ label, value, onChange, children, disabled = false }) =>
    - a search can be shared as a link */
 const DEFAULT_SORT = "popularity.desc";
 
+const TYPES = ["movie", "tv", "person"];
+
 const parseParams = (sp) => ({
   query:         sp.get("q") || "",
-  mediaType:     sp.get("type") === "tv" ? "tv" : "movie",
+  mediaType:     TYPES.includes(sp.get("type")) ? sp.get("type") : "movie",
   selectedGenre: sp.get("genre") || "",
   rating:        sp.get("rating") || "",
   yearRange:     sp.get("year") || "",
@@ -97,7 +100,7 @@ const SearchPage = () => {
   usePageMeta({
     title: inputValue.trim() ? `Search: ${inputValue.trim()}` : "Search",
     description:
-      "Search across movies and TV shows on EZ Movies — filter by genre, year, rating and language to find something to watch.",
+      "Search movies, TV shows and people on EZ Movies — filter by genre, year, rating and language to find something to watch.",
   });
 
   const [genres,        setGenres]        = useState([]);
@@ -124,6 +127,7 @@ const SearchPage = () => {
 
   /* Genre list for the selected media type */
   useEffect(() => {
+    if (mediaType === "person") return; // people have no genres
     const controller = new AbortController();
     tmdbJson(`${API_BASE_URL}/genre/${mediaType}/list?language=en-US`, { signal: controller.signal })
       .then((data) => setGenres(data.genres || []))
@@ -160,6 +164,11 @@ const SearchPage = () => {
           url.searchParams.set("language", "en-US");
           // /search only takes the text: genre, rating, year range, language and sort
           // are discover-only, so the form disables them while there's a search term (B12)
+        } else if (mt === "person") {
+          // People can't be discovered with filters: without a name, show the popular ones
+          url = new URL(`${API_BASE_URL}/person/popular`);
+          url.searchParams.set("page",     pg);
+          url.searchParams.set("language", "en-US");
         } else {
           url = new URL(`${API_BASE_URL}/discover/${mt}`);
           url.searchParams.set("page",          pg);
@@ -184,7 +193,7 @@ const SearchPage = () => {
         setResults(tagged);
         setTotalPages(data.total_pages   || 1);
         setTotalResults(data.total_results || 0);
-        if (!tagged.length) setError("No results found. Try adjusting your filters.");
+        if (!tagged.length) setError(mt === "person" ? "No people found with that name." : "No results found. Try adjusting your filters.");
       } catch (err) {
         if (cancelled()) return;
         setError("Something went wrong. Please try again.");
@@ -218,7 +227,9 @@ const SearchPage = () => {
   };
 
   // TMDB's /search endpoint can't filter or sort, so those controls only work without a title (B12)
+  const peopleSearch = mediaType === "person";
   const titleSearch = inputValue.trim() !== "";
+  const noFilters = titleSearch || peopleSearch;
 
   const handleReset = () => {
     setInputValue(""); setMediaType("movie"); setSelectedGenre("");
@@ -252,7 +263,7 @@ const SearchPage = () => {
                 value={inputValue}
                 onChange={e => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Enter a movie or TV show title…"
+                placeholder={peopleSearch ? "Enter an actor or director's name…" : "Enter a movie or TV show title…"}
                 className="search-filter-input text-brand-text placeholder:text-muted"
               />
               {inputValue && (
@@ -279,35 +290,36 @@ const SearchPage = () => {
             <FilterSelect label="Type" value={mediaType} onChange={(v) => { setMediaType(v); setSelectedGenre(""); }}>
               <option value="movie">Movies</option>
               <option value="tv">TV Shows</option>
+              <option value="person">People</option>
             </FilterSelect>
 
-            <FilterSelect disabled={titleSearch} label="Genre" value={selectedGenre} onChange={setSelectedGenre}>
+            <FilterSelect disabled={noFilters} label="Genre" value={selectedGenre} onChange={setSelectedGenre}>
               <option value="">All</option>
               {genres.map(g => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect disabled={titleSearch} label="Rating" value={rating} onChange={setRating}>
+            <FilterSelect disabled={noFilters} label="Rating" value={rating} onChange={setRating}>
               {RATINGS.map(r => (
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect disabled={titleSearch} label="Year" value={yearRange} onChange={setYearRange}>
+            <FilterSelect disabled={noFilters} label="Year" value={yearRange} onChange={setYearRange}>
               {YEAR_RANGES.map((yr) => (
                 <option key={yr.value} value={yr.value}>{yr.label}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect disabled={titleSearch} label="Language" value={language} onChange={setLanguage}>
+            <FilterSelect disabled={noFilters} label="Language" value={language} onChange={setLanguage}>
               <option value="">All</option>
               {LANGUAGES.map(l => (
                 <option key={l.code} value={l.code}>{l.label}</option>
               ))}
             </FilterSelect>
 
-            <FilterSelect disabled={titleSearch} label="Order By" value={sortBy} onChange={setSortBy}>
+            <FilterSelect disabled={noFilters} label="Order By" value={sortBy} onChange={setSortBy}>
               {SORT_OPTIONS.map(s => (
                 <option key={s.value} value={s.value}>{s.label}</option>
               ))}
@@ -322,7 +334,11 @@ const SearchPage = () => {
             </button>
           </div>
 
-          {titleSearch && (
+          {peopleSearch ? (
+            <p className="text-muted text-xs mt-3">
+              Leave the search box empty to see popular people. Genre, rating, year, language and order are only for movies and TV shows.
+            </p>
+          ) : titleSearch && (
             <p className="text-muted text-xs mt-3" data-filters-note="">
               Searching by title only matches names, so genre, rating, year, language and order don&apos;t apply.
               Clear the search box to browse with filters.
@@ -359,7 +375,9 @@ const SearchPage = () => {
             </div>
           ) : (
             results.map(item =>
-              item.media_type === "tv" ? (
+              item.media_type === "person" ? (
+                <PersonCard key={item.id} person={item} />
+              ) : item.media_type === "tv" ? (
                 <TvCard key={item.id} tvShow={item} className="tv-card" />
               ) : (
                 <MovieCard key={item.id} movie={item} className="movie-card" />

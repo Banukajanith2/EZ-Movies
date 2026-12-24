@@ -8,6 +8,7 @@ import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 import { useRecentSearches } from "../hooks/useRecentSearches";
 import SearchResultRow from "./SearchResultRow";
+import PersonResultRow from "./PersonResultRow";
 import RecentSearches from "./RecentSearches";
 import NotificationBell from "./NotificationBell";
 import AdminBell from "./AdminBell";
@@ -102,7 +103,11 @@ const Navbar = () => {
         );
         if (controller.signal.aborted) return;
         const filtered = (data.results || []).filter(
-          (item) => item.media_type === "movie" || item.media_type === "tv"
+          (item) =>
+            item.media_type === "movie" ||
+            item.media_type === "tv" ||
+            // People without a photo or any known title are noise
+            (item.media_type === "person" && (item.profile_path || item.known_for?.length))
         );
         setSearchResults(filtered);
         if (!filtered.length) setErrorMessage("No results found");
@@ -174,6 +179,12 @@ const Navbar = () => {
     setPickedTerm("");
     setSearchResults([]);
     setErrorMessage("");
+  };
+
+  // Everything for a term. If the best match is a person, the Search page opens on People (F26)
+  const searchPath = (term) => {
+    const people = query === term.trim() && searchResults[0]?.media_type === "person";
+    return `/search?q=${encodeURIComponent(term.trim())}${people ? "&type=person" : ""}`;
   };
 
   // The Esc listener is added once per opening; this gives it the current closeSearch
@@ -369,11 +380,11 @@ const Navbar = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && searchTerm.trim()) {
-                    navigate(`/search?q=${encodeURIComponent(searchTerm.trim())}`);
+                    navigate(searchPath(searchTerm));
                     closeSearch(searchTerm);
                   }
                 }}
-                placeholder="Search movies & shows..."
+                placeholder="Search movies, shows & people..."
                 className="navbar-search-input"
                 tabIndex={searchOpen ? 0 : -1}
               />
@@ -399,7 +410,11 @@ const Navbar = () => {
                       <ul className="max-h-[calc(100vh-230px)] overflow-y-auto">
                         {searchResults.map((item) => (
                           <li key={`${item.media_type}-${item.id}`}>
-                            <SearchResultRow item={item} genreNames={genreNames} onOpen={closeSearch} />
+                            {item.media_type === "person" ? (
+                              <PersonResultRow person={item} onOpen={closeSearch} />
+                            ) : (
+                              <SearchResultRow item={item} genreNames={genreNames} onOpen={closeSearch} />
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -407,7 +422,7 @@ const Navbar = () => {
                         type="button"
                         className="nav-search-showall"
                         onClick={() => {
-                          navigate(`/search?q=${encodeURIComponent(searchTerm)}`);
+                          navigate(searchPath(searchTerm));
                           closeSearch(searchTerm);
                         }}
                       >

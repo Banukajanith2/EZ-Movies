@@ -28,9 +28,9 @@ const TYPES = {
 /**
  * Poster card for a movie or TV show (TMDB-shaped `item`).
  * `resume` ({ season, episode }, TV only) comes from Continue Watching: the card shows
- * "S2 · E3" and opens the show at that episode.
+ * "S2 · E3" and opens the show at that episode. `note` = an extra line (the role, on person pages).
  */
-const MediaCard = ({ type, item, className = "", resume = null }) => {
+const MediaCard = ({ type, item, className = "", resume = null, note = null }) => {
   const navigate = useNavigate();
   const { isHidden } = useSiteConfig();
   const t = TYPES[type] || TYPES.movie;
@@ -135,6 +135,7 @@ const MediaCard = ({ type, item, className = "", resume = null }) => {
             {year && lang && <span className="text-gray-600">•</span>}
             {lang && <span>{lang}</span>}
           </div>
+          {note && <p className="mcn-note" title={note}>{note}</p>}
         </div>
       </div>
 

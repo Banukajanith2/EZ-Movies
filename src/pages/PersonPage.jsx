@@ -1,14 +1,17 @@
-import { useParams, useNavigate, Navigate } from "react-router-dom";
-import { titlePath, idFromSlug } from "../utils/slug";
+import { useParams, useNavigate, useSearchParams, Navigate } from "react-router-dom";
+import { idFromSlug } from "../utils/slug";
 import { usePageReady } from "../hooks/usePageReady";
 import { useEffect, useState } from "react";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
-import { profileSrcSet, srcSet } from "../utils/tmdbImage";
+import { CREDIT_SORTS, personRole, sortCredits, splitCredits } from "../utils/people";
+import { useSiteConfig } from "../context/SiteConfigContext";
+import { profileSrcSet } from "../utils/tmdbImage";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import Spinner from "../components/Spinner";
 import Navbar from "../components/Navbar";
+import MediaCard from "../components/MediaCard";
 import ShareButton from "../components/ShareButton";
 import Footer from "../components/Footer";
 import BackToTop from "../components/BackToTop";
@@ -33,6 +36,13 @@ const yearsBetween = (fromIso, toIso) => {
   return age;
 };
 
+const TABS = [
+  { id: "movie", label: "Movies" },
+  { id: "tv", label: "TV Shows" },
+  { id: "directing", label: "Directing" },
+];
+const PAGE_SIZE = 30; // cards shown per "Show more"
+
 const PersonPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -42,6 +52,10 @@ const PersonPage = () => {
   // The intro splash waits for this (P1)
   usePageReady(!loading);
   const [bioExpanded, setBioExpanded] = useState(false);
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const { isHidden } = useSiteConfig();
+  // Tab and sort live in the URL, so Back from a movie returns to the same list
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const personId = idFromSlug(slug);
 
@@ -107,35 +121,34 @@ const PersonPage = () => {
 
   const age = yearsBetween(person.birthday, person.deathday);
 
-  // Talk shows, news and reality dominate an actor's credit list with one-off
-  // guest spots, which is not what "known for" should mean.
-  const CHAT_GENRES = new Set([10767, 10763, 10764]);
+  const credits = splitCredits(person.combined_credits, isHidden);
+  const tabs = TABS.filter((t) => credits[t.id].length > 0);
+  // Directors open on what they directed, everyone else on the first tab that has something
+  const firstTab = person.known_for_department === "Directing" && credits.directing.length ? "directing" : tabs[0]?.id;
+  const tab = tabs.some((t) => t.id === searchParams.get("tab")) ? searchParams.get("tab") : firstTab;
+  const sort = CREDIT_SORTS.some((s) => s.value === searchParams.get("sort")) ? searchParams.get("sort") : "popular";
+  const list = tab ? sortCredits(credits[tab], sort) : [];
+  const titleCount = new Set(Object.values(credits).flat().map((c) => `${c.media_type}-${c.id}`)).size;
 
-  // Cast credits only — crew rows duplicate heavily and aren't what people browse for.
-  // Sorted by vote_count (how well known the title is) rather than `popularity`,
-  // which reflects what's trending this week and floats talk shows to the top.
-  const credits = (person.combined_credits?.cast || [])
-    .filter((c) => c.poster_path && !(c.genre_ids || []).some((g) => CHAT_GENRES.has(g)))
-    .sort(
-      (a, b) => (b.vote_count || 0) - (a.vote_count || 0) || (b.popularity || 0) - (a.popularity || 0)
+  const setParam = (key, value) => {
+    setShown(PAGE_SIZE);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set(key, value);
+        return next;
+      },
+      { replace: true, preventScrollReset: true }
     );
-
-  // De-duplicate: TV guest spots repeat the same show once per episode
-  const seen = new Set();
-  const uniqueCredits = credits.filter((c) => {
-    const key = `${c.media_type}:${c.id}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  };
 
   const facts = [
-    { key: "Known for", value: person.known_for_department },
+    { key: "Known for", value: person.known_for_department && personRole(person.known_for_department) },
     { key: "Born", value: formatDate(person.birthday) },
     { key: "Died", value: formatDate(person.deathday) },
     { key: age != null && !person.deathday ? "Age" : null, value: age != null ? `${age}` : null },
     { key: "From", value: person.place_of_birth },
-    { key: "Credits", value: uniqueCredits.length || null },
+    { key: "Credits", value: titleCount || null },
   ].filter((f) => f.key && f.value);
 
   const bio = person.biography?.trim();
@@ -214,51 +227,56 @@ const PersonPage = () => {
         </section>
 
         <section className="mt-10 wp-rise" style={{ "--d": "0.14s" }}>
-          <div className="flex items-baseline gap-3 flex-wrap">
-            <h2 className="section-heading">Known for</h2>
-            <span className="section-count">{uniqueCredits.length}</span>
-          </div>
-
-          {uniqueCredits.length === 0 ? (
-            <p className="wp-overview">No credits with artwork available.</p>
+          {tabs.length === 0 ? (
+            <>
+              <h2 className="section-heading">Known for</h2>
+              <p className="wp-overview">No credits with artwork available.</p>
+            </>
           ) : (
-            <div className="season-grid">
-              {uniqueCredits.slice(0, 30).map((credit) => {
-                const title = credit.title || credit.name;
-                const isMovie = credit.media_type === "movie";
-                const year = (credit.release_date || credit.first_air_date || "").split("-")[0];
+            <>
+              <div className="pp-bar">
+                <div className="pp-tabs" role="tablist" aria-label="Credits">
+                  {tabs.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={t.id === tab}
+                      className={`pp-tab ${t.id === "tv" ? "is-tv" : ""} ${t.id === tab ? "is-active" : ""}`}
+                      onClick={() => setParam("tab", t.id)}
+                    >
+                      {t.label}
+                      <span className="pp-count">{credits[t.id].length}</span>
+                    </button>
+                  ))}
+                </div>
+                <label className="pp-sort">
+                  Sort by
+                  <select value={sort} onChange={(e) => setParam("sort", e.target.value)}>
+                    {CREDIT_SORTS.map((s) => (
+                      <option key={s.value} value={s.value}>{s.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-                return (
-                  <button
+              <div className="pp-grid">
+                {list.slice(0, shown).map((credit) => (
+                  <MediaCard
                     key={`${credit.media_type}-${credit.id}`}
-                    onClick={() =>
-                      navigate(titlePath(isMovie ? "movie" : "tv", title, credit.id))
-                    }
-                    className="season-card"
-                  >
-                    <span className="season-poster">
-                      <img
-                        src={`https://image.tmdb.org/t/p/w342${credit.poster_path}`}
-                        srcSet={srcSet(credit.poster_path)}
-                        sizes="(min-width: 1024px) 230px, (min-width: 640px) 30vw, 45vw"
-                        alt={title}
-                        loading="lazy"
-                      />
-                      <span className={`media-type-tag ${isMovie ? "media-type-tag-movie" : "media-type-tag-tv"}`}>
-                        {isMovie ? "Movie" : "TV"}
-                      </span>
-                    </span>
+                    type={credit.media_type}
+                    item={credit}
+                    note={tab === "directing" ? null : credit.roles.join(" / ") || null}
+                  />
+                ))}
+              </div>
 
-                    <span className="season-info">
-                      <span className="season-name">{title}</span>
-                      <span className="season-meta">
-                        {[year, credit.character].filter(Boolean).join(" · ")}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+              {list.length > shown && (
+                <button type="button" className="wp-ghost-btn pp-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                  Show more ({list.length - shown} left)
+                </button>
+              )}
+            </>
           )}
         </section>
 

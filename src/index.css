@@ -2768,3 +2768,33 @@
 .acc-hero .spl-name { @apply whitespace-normal normal-case; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .spl-hero-action { @apply shrink-0 self-center sm:self-end; }
 .spl-skel-head { @apply mb-6 h-8 w-64 max-w-full animate-pulse rounded-lg bg-brand-text/10; }
+
+/* ==========================================================================
+   People (F26): person page tabs + grid (pp-), people in search
+   ========================================================================== */
+.pp-bar { @apply mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3; }
+.pp-tabs { @apply flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-brand-text/10 bg-surface p-1.5; scrollbar-width: none; }
+.pp-tabs::-webkit-scrollbar { display: none; }
+.pp-tab {
+  @apply inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-[13px] sm:gap-2 sm:text-sm font-semibold text-muted cursor-pointer whitespace-nowrap transition-colors duration-200;
+}
+@media (min-width: 640px) { .pp-tab { @apply px-4; } }
+.pp-tab:hover { @apply bg-brand-text/5 text-brand-text; }
+.pp-tab.is-active { @apply bg-indigo-600 text-white; }
+.pp-tab.is-active.is-tv { @apply bg-amber-700; }
+.pp-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pp-count { @apply rounded-full bg-brand-text/10 px-1.5 py-px text-[11px] font-bold; }
+.pp-tab.is-active .pp-count { @apply bg-white/20; }
+.pp-sort { @apply inline-flex items-center gap-2 text-xs font-semibold text-muted; }
+.pp-sort select { @apply rounded-xl border border-brand-text/10 bg-surface px-3 py-2 text-sm text-brand-text cursor-pointer focus:outline-none; }
+.pp-sort select:focus-visible { border-color: var(--accent); }
+.pp-grid { @apply grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5; }
+.pp-more { @apply mx-auto mt-8 block; }
+
+/* Extra line under a card: the role on person pages, "known for" on people cards */
+.mcn-note { @apply mt-0.5 text-[11px] leading-snug text-muted line-clamp-2 sm:text-[13px]; }
+.person-card-fallback { @apply h-full w-full; }
+
+.sr-type.is-person { @apply bg-emerald-700; }
+.sr-photo { @apply h-[88px] w-[88px] shrink-0 rounded-full bg-brand-text/10 object-cover; margin-inline: 6px; object-position: center 20%; }
+@media (max-width: 639px) { .sr-photo { @apply h-[72px] w-[72px]; margin-inline: 4px; } }
