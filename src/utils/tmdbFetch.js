@@ -1,4 +1,4 @@
-import { API_OPTIONS } from "../constants/tmdbapicall";
+import { tmdbRequest } from "../constants/tmdbapicall";
 
 /**
  * P3: watch pages fetch details with `append_to_response`, so one request also brings
@@ -57,7 +57,8 @@ export const tmdbJson = async (url, { signal } = {}) => {
     return hit.data;
   }
 
-  const response = await fetch(url, { ...API_OPTIONS, signal });
+  const [requestUrl, options] = tmdbRequest(url); // `url` stays the cache key, without the API key
+  const response = await fetch(requestUrl, { ...options, signal });
   if (!response.ok) throw new Error(`TMDB ${response.status} for ${key}`);
   const data = await response.json();
   cache.set(url, { time: Date.now(), data });
