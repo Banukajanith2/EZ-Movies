@@ -2297,6 +2297,14 @@
   height: 100vh;
 }
 
+/* Snow piles (F25). Card snow lies in the page, as tall as #root and clipped to it, so it scrolls
+   natively and never makes the page longer; it slides under the navbar (z-50). Navbar snow is fixed on
+   top of it, under drawers, modals and toasts (z 100+). */
+#root { position: relative; }
+.snow-page { @apply pointer-events-none absolute inset-0 z-[45] overflow-hidden; }
+.snow-piles { @apply absolute left-0 top-0 max-w-none; }
+.snow-piles-nav { @apply pointer-events-none fixed left-0 top-0 z-[60] max-w-none; }
+
 /* Browse / search / account cards above the snow (F15) */
 .movie-card-new { z-index: 3; }
 

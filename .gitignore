@@ -33,3 +33,6 @@ tests/
 
 # Fake server list for testing the admin import (local only)
 servers.txt
+
+# Local screen recordings used as design references
+video-references/
