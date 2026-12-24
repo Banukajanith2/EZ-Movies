@@ -187,6 +187,7 @@ export function createSnowPiles(pageCanvas, navCanvas) {
   let lastTime = 0;
   let lastMove = 0;
   let frames = 0;
+  let lastScroll = 0;
   let wasDark = null;
 
   const surfaceFor = (el, kind) => {
@@ -206,6 +207,7 @@ export function createSnowPiles(pageCanvas, navCanvas) {
       s.drawnY = y;
     }
     s.rect = rect;
+    s.layerY = y;
     if (r.width && Math.abs(r.width - s.width) > 1) {
       fitColumns(s, r.width);
       layerOf(s).dirty = true;
@@ -225,7 +227,8 @@ export function createSnowPiles(pageCanvas, navCanvas) {
     const host = s.kind === "nav" ? s.el.closest(".main-navbar") : s.el;
     return [0.2, 0.5, 0.8].some((f) => {
       const hit = document.elementFromPoint(left + (right - left) * f, py);
-      return hit && !host.contains(hit);
+      // The navbar doesn't count: it lies over the page's snow anyway
+      return hit && !host.contains(hit) && !hit.closest(".main-navbar");
     });
   };
 
@@ -320,7 +323,7 @@ export function createSnowPiles(pageCanvas, navCanvas) {
       chunks.push({
         layer: layerOf(s),
         x: x + rand(-3, 3),
-        y: s.rect.y + scrollOf(layerOf(s)) + s.base[i] + (s.kind === "nav" ? 1 : -1) * rand(0, s.depth[i]),
+        y: s.layerY + s.base[i] + (s.kind === "nav" ? 1 : -1) * rand(0, s.depth[i]),
         vx: rand(-28, 28),
         vy: rand(10, 70),
         r: rand(1, 1.6 + Math.min(2.2, s.depth[i] / 5)),
@@ -396,7 +399,8 @@ export function createSnowPiles(pageCanvas, navCanvas) {
       ctx.save();
       // Cards are cut off at the sides of their slider
       if (s.clip) clipRect(ctx, layer, s.clip[0], layer.top, s.clip[1] - s.clip[0], layer.height);
-      ctx.translate(s.rect.x, s.rect.y + scroll);
+      // The position from when it was measured: s.rect.y + the scroll of now would be off while scrolling
+      ctx.translate(s.rect.x, s.layerY);
       if (s.kind === "nav") {
         s.icePath ||= buildIcePath(s);
         ctx.fillStyle = gradient(ctx, 0, 26, dark ? "#e8f1fd" : "#a9bdd8", dark ? "rgba(150, 190, 235, 0.35)" : "rgba(120, 155, 200, 0.5)");
@@ -458,10 +462,11 @@ export function createSnowPiles(pageCanvas, navCanvas) {
       if (now - lastScan > SCAN_MS) {
         lastScan = now;
         scan();
-      } else if (now - lastMove < 300 || ++frames % 3 === 0) {
-        // Every frame while something moves (a slider), less often when all is still
+      } else if (now - lastMove < 300 || window.scrollY !== lastScroll || ++frames % 3 === 0) {
+        // Every frame while something moves (scrolling, a slider), less often when all is still
         active.forEach(measure);
       }
+      lastScroll = window.scrollY;
       if (Math.abs(scrollOf(pageLayer) - MARGIN - pageLayer.top) > MARGIN / 2) placePageLayer();
       step(performance.now(), dt);
       const dark = document.documentElement.classList.contains("dark");
