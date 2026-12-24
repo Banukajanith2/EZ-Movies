@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePageReady } from "../hooks/usePageReady";
 import { useNavigate, useLocation, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { auth, googleProvider } from "../firebase/config";
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup } from "firebase/auth";
+import { auth } from "../firebase/config";
+import { preloadGoogleSignIn, signInWithGoogle } from "../firebase/googleSignIn";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { usePageMeta } from "../hooks/usePageMeta";
@@ -26,6 +27,12 @@ const Login = () => {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Get the Google popup ready before the button is clicked (A1)
+  const signedIn = !!currentUser;
+  useEffect(() => {
+    if (!signedIn) preloadGoogleSignIn();
+  }, [signedIn]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,7 +58,7 @@ const Login = () => {
     setError("");
     setLoading(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithGoogle();
       navigate(redirectTo, { replace: true });
     } catch (err) {
       console.error("Google sign-in failed:", err);

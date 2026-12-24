@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { usePageReady } from "../hooks/usePageReady";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { isoDay } from "../utils/releases";
 import { parseYearRange, WATCH_REGION } from "../constants/filters";
 import Navbar from "../components/Navbar";
 import MediaCard from "../components/MediaCard";
@@ -11,8 +12,6 @@ import Pagination from "../components/Pagination";
 import FilterSidebar from "../components/FilterSidebar";
 import { usePageMeta } from "../hooks/usePageMeta";
 import { useBrowseParams } from "../hooks/useBrowseParams";
-
-const isoDate = (d) => d.toISOString().split("T")[0];
 
 // Everything that differs between the Movies and TV Shows pages (D4)
 const CONFIG = {
@@ -60,28 +59,21 @@ const buildDiscoverUrl = (type, { category, page, selectedGenres, selectedProvid
     url.searchParams.set("vote_count.gte", "200");
   } else {
     url.searchParams.set("sort_by", "popularity.desc");
-    url.searchParams.set("vote_count.gte", "10");
+    // Unreleased titles have no votes yet, so this would empty the Upcoming list (A2)
+    if (category !== "upcoming") url.searchParams.set("vote_count.gte", "10");
   }
 
-  const today = new Date();
+  // isoDay() = local dates (A3)
   if (category === "now_playing") {
     // Movies released in the last 45 days
-    const past = new Date(today);
-    past.setDate(past.getDate() - 45);
-    url.searchParams.set("primary_release_date.gte", isoDate(past));
-    url.searchParams.set("primary_release_date.lte", isoDate(today));
+    url.searchParams.set("primary_release_date.gte", isoDay(-45));
+    url.searchParams.set("primary_release_date.lte", isoDay());
   } else if (category === "on_the_air") {
     // air_date matches any episode air date, so this captures shows currently mid-run.
-    const past = new Date(today);
-    past.setDate(past.getDate() - 7);
-    const future = new Date(today);
-    future.setDate(future.getDate() + 7);
-    url.searchParams.set("air_date.gte", isoDate(past));
-    url.searchParams.set("air_date.lte", isoDate(future));
+    url.searchParams.set("air_date.gte", isoDay(-7));
+    url.searchParams.set("air_date.lte", isoDay(7));
   } else if (category === "upcoming") {
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    url.searchParams.set(`${dateField}.gte`, isoDate(tomorrow));
+    url.searchParams.set(`${dateField}.gte`, isoDay(1));
   }
 
   if (selectedGenres.length) url.searchParams.set("with_genres", selectedGenres.join(","));
