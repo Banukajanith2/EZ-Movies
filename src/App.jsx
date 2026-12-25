@@ -4,7 +4,7 @@ import HeroCarousel from "./components/HeroCarousel.jsx";
 import ContinueWatchingRow from "./components/ContinueWatchingRow.jsx";
 import BecauseYouLikedRow from "./components/BecauseYouLikedRow.jsx";
 import MediaSlider, { ENDPOINTS } from "./components/MediaSlider.jsx";
-import { comingSoonEndpoints } from "./utils/releases.js";
+import { comingSoonEndpoints, isEarlierSeries, latestTvEndpoint, trendingTvEndpoints } from "./utils/releases.js";
 import Footer from "./components/Footer.jsx";
 import BackToTop from "./components/BackToTop.jsx";
 import { usePageMeta } from "./hooks/usePageMeta.js";
@@ -46,12 +46,21 @@ const App = () => {
         {/* Continue Watching (logged-in users only) */}
         <ContinueWatchingRow />
 
-        {/* Popular TV Shows */}
+        {/* TV series that started in the last 12 months (F28) */}
         <MediaSlider
           title="Latest Popular TV Shows"
-          endpoint={ENDPOINTS.popularTV}
+          endpoint={latestTvEndpoint()}
           accentColor="amber"
           sectionRef={tvSectionRef}
+        />
+
+        {/* Trending this week, series that started earlier (F29) */}
+        <MediaSlider
+          title="Trending Popular TV Shows"
+          endpoint={trendingTvEndpoints()}
+          keep={isEarlierSeries}
+          inOrder
+          accentColor="amber"
         />
 
         {/* Most Popular Movies */}

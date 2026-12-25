@@ -3,6 +3,7 @@ import { usePageReady } from "../hooks/usePageReady";
 import { useSearchParams } from "react-router-dom";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { excludeNewsAndTalk } from "../utils/newsTalk";
 import { useRecentSearches } from "../hooks/useRecentSearches";
 import Navbar from "../components/Navbar";
 import MovieCard from "../components/MovieCard";
@@ -176,6 +177,7 @@ const SearchPage = () => {
           url.searchParams.set("sort_by",        resolvedSort);
           url.searchParams.set("include_adult",  "false");
           url.searchParams.set("vote_count.gte", sb === "vote_average.desc" ? "100" : "10");
+          if (mt === "tv") excludeNewsAndTalk(url, [sg]);
           if (sg) url.searchParams.set("with_genres",            sg);
           if (rt) url.searchParams.set("vote_average.gte",       rt);
           if (lg) url.searchParams.set("with_original_language", lg);

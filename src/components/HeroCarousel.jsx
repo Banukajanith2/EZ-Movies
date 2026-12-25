@@ -8,6 +8,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation, Pagination, Autoplay, EffectFade } from "swiper/modules";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { isNewsOrTalk } from "../utils/newsTalk";
 import TrailerButton from "./TrailerButton";
 import ImdbButton from "./ImdbButton";
 import TitleLogo from "./TitleLogo";
@@ -144,6 +145,7 @@ const HeroCarousel = () => {
           .filter(
             (item) =>
               item.backdrop_path &&
+              !isNewsOrTalk(item) &&
               (item.media_type === "movie" || item.media_type === "tv")
           )
           .slice(0, 20);

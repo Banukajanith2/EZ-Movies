@@ -9,6 +9,7 @@ import { Navigation, Autoplay } from "swiper/modules";
 import { useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { isNewsOrTalk } from "../utils/newsTalk";
 import { srcSet } from "../utils/tmdbImage";
 import { formatDay, isoDay } from "../utils/releases";
 import RemindButton from "./RemindButton";
@@ -153,12 +154,15 @@ const SliderCard = ({ item, comingSoon = false }) => {
 };
 
 const ENDPOINTS = {
-  popularTV: `${API_BASE_URL}/tv/popular?language=en-US&page=1`,
   popularMovies: `${API_BASE_URL}/movie/popular?language=en-US&vote_count.gte=500&page=1`,
   upcoming: `${API_BASE_URL}/movie/upcoming?language=en-US&page=1`,
 };
 
-const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comingSoon = false }) => {
+/**
+ * `endpoint`: one URL or a list. Lists are merged alternately, or one after the other with `inOrder` (pages of one ranking).
+ * `keep`: optional filter(item); pass a module-level function, a new one per render would refetch.
+ */
+const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comingSoon = false, inOrder = false, keep }) => {
   const [allItems, setItems] = useState([]);
   // Titles hidden in the admin panel (F18) never show
   const { isHidden } = useSiteConfig();
@@ -211,6 +215,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
           // Endpoints like /tv/popular don't tag items with media_type; take it from the URL (B25)
           const typeFromUrl = /\/tv(\/|\?)/.test(urls[i]) ? "tv" : /\/movie(\/|\?)/.test(urls[i]) ? "movie" : null;
           return (data.results || [])
+            .filter((it) => !isNewsOrTalk(it) && (!keep || keep(it))) // recommendations can hold them (F27)
             // Coming soon: never show a title that's already out (TMDB dates can shift); skip ones without a poster
             .filter((it) => {
               if (!comingSoon) return true;
@@ -219,9 +224,15 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
             })
             .map((it) => ({ ...it, media_type: it.media_type || typeFromUrl || (it.title ? "movie" : "tv") }));
         });
-        const merged = [];
-        for (let i = 0; merged.length < 25 && lists.some((l) => i < l.length); i++) {
-          lists.forEach((l) => l[i] && merged.push(l[i]));
+        let merged = [];
+        if (inOrder) {
+          // A title can move from one page to the next between the two requests
+          const all = lists.flat();
+          merged = all.filter((it, i) => all.findIndex((o) => o.id === it.id) === i);
+        } else {
+          for (let i = 0; merged.length < 25 && lists.some((l) => i < l.length); i++) {
+            lists.forEach((l) => l[i] && merged.push(l[i]));
+          }
         }
         setItems(merged.slice(0, 25));
       } catch (error) {
@@ -234,7 +245,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
     };
     fetchItems();
     return () => controller.abort();
-  }, [endpointKey, title, retryKey, comingSoon]);
+  }, [endpointKey, title, retryKey, comingSoon, inOrder, keep]);
 
   if (!loading && !failed && items.length === 0) return null;
 

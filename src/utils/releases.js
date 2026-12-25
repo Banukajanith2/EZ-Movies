@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "../constants/tmdbapicall";
+import { WITHOUT_NEWS_TALK } from "./newsTalk";
 import { tmdbJson } from "./tmdbFetch";
 
 /*
@@ -123,8 +124,20 @@ export const comingSoonEndpoint = () =>
 
 /** Same window for TV (owner, 2026-12-18): the most popular new series whose first episode is still ahead. */
 export const comingSoonTvEndpoint = () =>
-  `${API_BASE_URL}/discover/tv?language=en-US&include_adult=false&include_null_first_air_dates=false&sort_by=popularity.desc` +
+  `${API_BASE_URL}/discover/tv?language=en-US&include_adult=false&${WITHOUT_NEWS_TALK}&include_null_first_air_dates=false&sort_by=popularity.desc` +
   `&first_air_date.gte=${isoDay(1)}&first_air_date.lte=${isoDay(183)}&page=1`;
+
+/** "Latest Popular TV Shows": series that started in the last 12 months, most popular first (F28). */
+export const latestTvEndpoint = () =>
+  `${API_BASE_URL}/discover/tv?language=en-US&include_adult=false&${WITHOUT_NEWS_TALK}&sort_by=popularity.desc` +
+  `&first_air_date.gte=${isoDay(-365)}&first_air_date.lte=${isoDay()}&vote_count.gte=10&page=1`;
+
+/** "Trending Popular TV Shows" (F29): this week's trending list, two pages because news, talk and new series are dropped. */
+export const trendingTvEndpoints = () =>
+  [1, 2].map((page) => `${API_BASE_URL}/trending/tv/week?language=en-US&page=${page}`);
+
+/** Started before the "Latest" row's 12 months, so no show is in both TV rows. */
+export const isEarlierSeries = (show) => Boolean(show.first_air_date) && show.first_air_date < isoDay(-365);
 
 /** Both Coming soon queries; MediaSlider merges them, alternating movie / TV. */
 export const comingSoonEndpoints = () => [comingSoonEndpoint(), comingSoonTvEndpoint()];

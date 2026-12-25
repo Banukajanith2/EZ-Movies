@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { usePageReady } from "../hooks/usePageReady";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
+import { excludeNewsAndTalk } from "../utils/newsTalk";
 import { isoDay } from "../utils/releases";
 import { parseYearRange, WATCH_REGION } from "../constants/filters";
 import Navbar from "../components/Navbar";
@@ -76,6 +77,7 @@ const buildDiscoverUrl = (type, { category, page, selectedGenres, selectedProvid
     url.searchParams.set(`${dateField}.gte`, isoDay(1));
   }
 
+  if (type === "tv") excludeNewsAndTalk(url, selectedGenres);
   if (selectedGenres.length) url.searchParams.set("with_genres", selectedGenres.join(","));
   if (selectedProviders.length) {
     url.searchParams.set("with_watch_providers", selectedProviders.join("|"));

@@ -1,4 +1,5 @@
 /** Helpers for TMDB people: search results (F26) and the person page. */
+import { isNewsOrTalk } from "./newsTalk";
 
 const ROLES = {
   Acting: "Actor",
@@ -14,13 +15,13 @@ export const personRole = (department) => ROLES[department] || department || "Pe
 /** Titles a search result is known for, e.g. "The Dark Knight, The Prestige". `isHidden` = titles hidden in the admin panel. */
 export const knownForTitles = (person, isHidden = () => false) =>
   (person.known_for || [])
-    .filter((t) => !isHidden(t.media_type, t.id))
+    .filter((t) => !isHidden(t.media_type, t.id) && !isNewsOrTalk(t))
     .map((t) => t.title || t.name)
     .filter(Boolean)
     .join(", ");
 
-// Talk shows, news and reality fill an actor's list with one-off guest spots
-const CHAT_GENRES = new Set([10767, 10763, 10764]);
+// Reality shows fill an actor's list with one-off guest spots (news and talk shows are never listed)
+const REALITY = 10764;
 
 /** Each title once, with every role in it ("Bruce Wayne / Batman" stays, two roles are joined). */
 const uniqueTitles = (credits) => {
@@ -37,9 +38,9 @@ const uniqueTitles = (credits) => {
 
 /** combined_credits -> { movie, tv, directing, created } */
 export const splitCredits = (credits, isHidden = () => false) => {
-  const visible = (c) => !isHidden(c.media_type, c.id);
+  const visible = (c) => !isHidden(c.media_type, c.id) && !isNewsOrTalk(c);
   const cast = uniqueTitles(
-    (credits?.cast || []).filter((c) => visible(c) && !(c.genre_ids || []).some((g) => CHAT_GENRES.has(g)))
+    (credits?.cast || []).filter((c) => visible(c) && !(c.genre_ids || []).includes(REALITY))
   );
   const byJob = (job) => uniqueTitles((credits?.crew || []).filter((c) => visible(c) && c.job === job));
   return {
