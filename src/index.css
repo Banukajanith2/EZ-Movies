@@ -971,6 +971,14 @@
   box-shadow: 0 24px 60px -8px var(--wp-ring);
 }
 .wp-preview:active .wp-play { transform: translate(-50%, -50%) scale(0.97); }
+/* Phones: smaller and higher, clear of the caption */
+@media (max-width: 639px) {
+  .wp-play { width: 52px; height: 52px; top: 33%; }
+  .wp-play svg { @apply w-6 h-6; }
+}
+@media (max-width: 359px) {
+  .wp-play { width: 44px; height: 44px; top: 25%; }
+}
 
 .wp-play-ring {
   @apply absolute inset-0 rounded-full pointer-events-none;
@@ -1039,7 +1047,12 @@
 
 .wp-playbar-label { @apply flex items-center gap-2 text-xs text-muted min-w-0; }
 .wp-playbar-label b { @apply text-brand-text font-semibold; }
-.wp-playbar-actions { @apply flex items-center gap-2 ml-auto; }
+.wp-playbar-actions { @apply flex flex-wrap items-center gap-2 ml-auto; }
+/* Phones: all buttons on one line. Reload is icon-only; keyboard shortcuts are no use there */
+@media (max-width: 639px) {
+  .wp-playbar-actions { @apply ml-0; }
+  .wp-ghost-btn.wp-keys-btn, .wp-btn-text { display: none; }
+}
 
 .wp-live-dot {
   @apply w-2 h-2 rounded-full shrink-0;
@@ -1049,7 +1062,7 @@
 }
 
 .wp-ghost-btn {
-  @apply inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-brand-text/10 text-brand-text cursor-pointer transition-all duration-200 hover:bg-brand-text/5 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent;
+  @apply inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-brand-text/10 text-brand-text cursor-pointer transition-all duration-200 hover:bg-brand-text/5 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent;
 }
 .wp-ghost-btn svg { @apply w-3.5 h-3.5; }
 .wp-ghost-btn:not(:disabled):hover { border-color: var(--wp-ring); }
@@ -1153,7 +1166,11 @@
 /* ── Season picker + episode list (TV) ── */
 .wp-select {
   @apply w-full text-sm font-medium text-brand-text rounded-xl px-3 py-2.5 border border-brand-text/10 cursor-pointer outline-none transition-colors duration-200;
-  background: color-mix(in srgb, var(--brand-bg) 70%, transparent);
+  /* Own arrow: the browser's is dark on dark on iPhones */
+  appearance: none;
+  padding-right: 2.5rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke-width='2.5' stroke='%238f8fa8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1rem,
+    color-mix(in srgb, var(--brand-bg) 70%, transparent);
 }
 .wp-select:focus { border-color: var(--wp-accent); }
 

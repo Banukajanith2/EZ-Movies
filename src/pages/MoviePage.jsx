@@ -384,11 +384,12 @@ const MoviePage = () => {
                   onClick={() => setReloadKey((k) => k + 1)}
                   disabled={!showPlayer}
                   title="Reload the current source"
+                  aria-label="Reload the current source"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992V4.356m-4.992 4.992-1.5-1.5A7.5 7.5 0 0 0 4.5 12m15-3.652V12a7.5 7.5 0 0 1-12.516 5.652l-1.5-1.5m0 0H2.985v4.992" />
                   </svg>
-                  Reload
+                  <span className="wp-btn-text">Reload</span>
                 </button>
                 <button
                   className="wp-ghost-btn"
@@ -407,7 +408,7 @@ const MoviePage = () => {
                 </button>
                 <ReportProblem item={{ type: "movie", id: movie.id, title: movie.title }} server={(current?.label || "—")} />
                 <button
-                  className="wp-ghost-btn"
+                  className="wp-ghost-btn wp-keys-btn"
                   onClick={() => setShowShortcuts(true)}
                   title="Keyboard shortcuts (?)"
                   aria-label="Keyboard shortcuts"
