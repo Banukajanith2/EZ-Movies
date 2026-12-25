@@ -4,7 +4,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { profileSrcSet } from "../utils/tmdbImage";
 import "swiper/css";
 import "swiper/css/navigation";
@@ -40,22 +40,22 @@ const CastCrewSkeleton = () => (
 );
 
 /**
- * Self-fetching cast (and, for movies, director) section.
- * `creators` lets TV pages pass along `created_by` names already present on the show's own payload
+ * Self-fetching cast (and, for movies, directors) section. Every name links to the person's page.
+ * `creators` lets TV pages pass along the `created_by` people already present on the show's own payload
  * instead of parsing crew job titles, which TMDB doesn't tag consistently for TV.
  */
 
 const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
   const navigate = useNavigate();
   const [cast, setCast] = useState([]);
-  const [director, setDirector] = useState("");
+  const [directors, setDirectors] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
     setCast([]);
-    setDirector("");
+    setDirectors([]);
 
     const formattedMediaType = mediaType?.toLowerCase() === "tv" ? "tv" : "movie";
 
@@ -67,8 +67,7 @@ const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
         setCast((data.cast || []).slice(0, 15));
 
         if (formattedMediaType === "movie") {
-          const directorEntry = (data.crew || []).find((member) => member.job === "Director");
-          if (directorEntry) setDirector(directorEntry.name);
+          setDirectors((data.crew || []).filter((member) => member.job === "Director"));
         }
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -82,20 +81,32 @@ const CastCrew = ({ id, mediaType = "movie", creators = [] }) => {
     return () => controller.abort();
   }, [id, mediaType]);
 
-  const directedOrCreatedBy = director || creators.join(", ");
+  const makers = directors.length ? directors : creators;
+  const makersTab = directors.length ? "directing" : "created"; // the list to open on their page
 
-  if (!loading && cast.length === 0 && !directedOrCreatedBy) return null;
+  if (!loading && cast.length === 0 && !makers.length) return null;
 
   return (
     <section className="mt-8">
       <div className="flex items-baseline gap-3 mb-4 flex-wrap">
         <h2 className="text-lg sm:text-xl font-bold text-brand-text">Cast &amp; Crew</h2>
-        {directedOrCreatedBy && (
+        {makers.length > 0 && (
           <p className="text-sm text-muted">
             <span className="text-brand-text font-medium">
-              {director ? "Director:" : "Created by:"}
+              {directors.length > 1 ? "Directors:" : directors.length ? "Director:" : "Created by:"}
             </span>{" "}
-            {directedOrCreatedBy}
+            {makers.map((person, i) => (
+              <span key={person.id}>
+                {i > 0 && ", "}
+                <Link
+                  to={`${personPath(person.name, person.id)}?tab=${makersTab}`}
+                  className="cast-maker"
+                  title={`See more from ${person.name}`}
+                >
+                  {person.name}
+                </Link>
+              </span>
+            ))}
           </p>
         )}
       </div>

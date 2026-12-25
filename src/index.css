@@ -2798,3 +2798,7 @@
 .sr-type.is-person { @apply bg-emerald-700; }
 .sr-photo { @apply h-[88px] w-[88px] shrink-0 rounded-full bg-brand-text/10 object-cover; margin-inline: 6px; object-position: center 20%; }
 @media (max-width: 639px) { .sr-photo { @apply h-[72px] w-[72px]; margin-inline: 4px; } }
+
+/* Director / creator names in Cast & Crew */
+.cast-maker { @apply font-medium underline underline-offset-4 transition-colors duration-200; text-decoration-color: color-mix(in srgb, var(--brand-text) 25%, transparent); }
+.cast-maker:hover, .cast-maker:focus-visible { color: var(--accent); text-decoration-color: currentColor; outline: none; }

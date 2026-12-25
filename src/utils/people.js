@@ -35,16 +35,18 @@ const uniqueTitles = (credits) => {
   return [...byKey.values()];
 };
 
-/** combined_credits -> { movie, tv, directing } */
+/** combined_credits -> { movie, tv, directing, created } */
 export const splitCredits = (credits, isHidden = () => false) => {
   const visible = (c) => !isHidden(c.media_type, c.id);
   const cast = uniqueTitles(
     (credits?.cast || []).filter((c) => visible(c) && !(c.genre_ids || []).some((g) => CHAT_GENRES.has(g)))
   );
+  const byJob = (job) => uniqueTitles((credits?.crew || []).filter((c) => visible(c) && c.job === job));
   return {
     movie: cast.filter((c) => c.media_type === "movie"),
     tv: cast.filter((c) => c.media_type === "tv"),
-    directing: uniqueTitles((credits?.crew || []).filter((c) => visible(c) && c.job === "Director")),
+    directing: byJob("Director"),
+    created: byJob("Creator"),
   };
 };
 

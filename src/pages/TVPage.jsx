@@ -789,7 +789,7 @@ const TVPage = () => {
             }}
           />
 
-          <CastCrew id={tvShow.id} mediaType="tv" creators={tvShow.created_by?.map((c) => c.name) || []} />
+          <CastCrew id={tvShow.id} mediaType="tv" creators={tvShow.created_by || []} />
 
           <Reviews id={tvShow.id} mediaType="tv" />
 

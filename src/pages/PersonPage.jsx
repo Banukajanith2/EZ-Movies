@@ -40,6 +40,7 @@ const TABS = [
   { id: "movie", label: "Movies" },
   { id: "tv", label: "TV Shows" },
   { id: "directing", label: "Directing" },
+  { id: "created", label: "Created" }, // TV shows they created
 ];
 const PAGE_SIZE = 30; // cards shown per "Show more"
 
@@ -123,8 +124,11 @@ const PersonPage = () => {
 
   const credits = splitCredits(person.combined_credits, isHidden);
   const tabs = TABS.filter((t) => credits[t.id].length > 0);
-  // Directors open on what they directed, everyone else on the first tab that has something
-  const firstTab = person.known_for_department === "Directing" && credits.directing.length ? "directing" : tabs[0]?.id;
+  // Directors open on what they directed, writers/producers on the shows they created, everyone else
+  // on the first tab that has something
+  const department = person.known_for_department;
+  const ownWork = department === "Directing" ? "directing" : department !== "Acting" ? "created" : null;
+  const firstTab = credits[ownWork]?.length ? ownWork : tabs[0]?.id;
   const tab = tabs.some((t) => t.id === searchParams.get("tab")) ? searchParams.get("tab") : firstTab;
   const sort = CREDIT_SORTS.some((s) => s.value === searchParams.get("sort")) ? searchParams.get("sort") : "popular";
   const list = tab ? sortCredits(credits[tab], sort) : [];
@@ -266,7 +270,7 @@ const PersonPage = () => {
                     key={`${credit.media_type}-${credit.id}`}
                     type={credit.media_type}
                     item={credit}
-                    note={tab === "directing" ? null : credit.roles.join(" / ") || null}
+                    note={credit.roles.join(" / ") || null}
                   />
                 ))}
               </div>
