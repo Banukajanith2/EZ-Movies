@@ -4,7 +4,7 @@ import HeroCarousel from "./components/HeroCarousel.jsx";
 import ContinueWatchingRow from "./components/ContinueWatchingRow.jsx";
 import BecauseYouLikedRow from "./components/BecauseYouLikedRow.jsx";
 import MediaSlider, { ENDPOINTS } from "./components/MediaSlider.jsx";
-import { comingSoonEndpoints, isEarlierSeries, latestTvEndpoint, trendingTvEndpoints } from "./utils/releases.js";
+import { comingSoonEndpoints, isEarlierSeries, isOutMovie, latestTvEndpoint, trendingTvEndpoints } from "./utils/releases.js";
 import Footer from "./components/Footer.jsx";
 import BackToTop from "./components/BackToTop.jsx";
 import { usePageMeta } from "./hooks/usePageMeta.js";
@@ -67,6 +67,7 @@ const App = () => {
         <MediaSlider
           title="Trending Popular Movies"
           endpoint={ENDPOINTS.popularMovies}
+          keep={isOutMovie}
           accentColor="indigo"
           sectionRef={movieSectionRef}
         />
@@ -75,6 +76,7 @@ const App = () => {
         <MediaSlider
           title="Latest Movies"
           endpoint={ENDPOINTS.upcoming}
+          keep={isOutMovie}
           accentColor="cyan"
           sectionRef={upcomingRef}
         />

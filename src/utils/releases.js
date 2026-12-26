@@ -117,15 +117,15 @@ export const getReleaseStatus = (type, id, opts) =>
   type === "tv" ? getTvStatus(id, opts) : getMovieStatus(id, opts);
 
 
-/** Coming soon row on the home page (F13): the most popular movies whose first release is still ahead (next 6 months). */
+/** Coming soon row on the home page (F13): the most popular movies whose first release is still ahead (next 12 months, F31). */
 export const comingSoonEndpoint = () =>
   `${API_BASE_URL}/discover/movie?language=en-US&include_adult=false&sort_by=popularity.desc` +
-  `&primary_release_date.gte=${isoDay(1)}&primary_release_date.lte=${isoDay(183)}&page=1`;
+  `&primary_release_date.gte=${isoDay(1)}&primary_release_date.lte=${isoDay(365)}&page=1`;
 
 /** Same window for TV (owner, 2026-12-18): the most popular new series whose first episode is still ahead. */
 export const comingSoonTvEndpoint = () =>
   `${API_BASE_URL}/discover/tv?language=en-US&include_adult=false&${WITHOUT_NEWS_TALK}&include_null_first_air_dates=false&sort_by=popularity.desc` +
-  `&first_air_date.gte=${isoDay(1)}&first_air_date.lte=${isoDay(183)}&page=1`;
+  `&first_air_date.gte=${isoDay(1)}&first_air_date.lte=${isoDay(365)}&page=1`;
 
 /** "Latest Popular TV Shows": series that started in the last 12 months, most popular first (F28). */
 export const latestTvEndpoint = () =>
@@ -138,6 +138,9 @@ export const trendingTvEndpoints = () =>
 
 /** Started before the "Latest" row's 12 months, so no show is in both TV rows. */
 export const isEarlierSeries = (show) => Boolean(show.first_air_date) && show.first_air_date < isoDay(-365);
+
+/** For the movie rows (F31): TMDB's popular list also holds movies that aren't out yet; those belong in Coming soon. */
+export const isOutMovie = (movie) => Boolean(movie.release_date) && movie.release_date <= isoDay();
 
 /** Both Coming soon queries; MediaSlider merges them, alternating movie / TV. */
 export const comingSoonEndpoints = () => [comingSoonEndpoint(), comingSoonTvEndpoint()];
