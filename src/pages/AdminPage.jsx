@@ -52,7 +52,7 @@ const AdminPage = () => {
   return (
     <div className="bg-brand-bg text-brand-text min-h-screen">
       <Navbar />
-      <div className="adm-shell">
+      <div className="adm-shell page-body">
         <aside className="adm-side" aria-label="Admin sections">
           <div className="adm-side-brand">
             <span className="adm-side-logo" aria-hidden="true">🛡️</span>
@@ -93,7 +93,7 @@ const AdminPage = () => {
           {section.id === "settings" && <SettingsTab />}
         </main>
       </div>
-      <div className="adm-footer"><Footer minimal /></div>
+      <div className="adm-footer page-body"><Footer minimal /></div>
     </div>
   );
 };

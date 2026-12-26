@@ -14,7 +14,7 @@ import { APPEND_QUERY, seedAppended, tmdbJson } from "../utils/tmdbFetch";
 import { useAuth } from "../context/AuthContext";
 import { recordContinueWatching } from "../firebase/useFirestore";
 
-import Spinner from "../components/Spinner";
+import PageSpinner from "../components/PageSpinner";
 import Navbar from "../components/Navbar";
 import CastCrew from "../components/CastCrew";
 import MediaSlider from "../components/MediaSlider.jsx";
@@ -259,9 +259,7 @@ const TVPage = () => {
 
   if (pageLoading) {
     return (
-      <div className="fixed inset-0 bg-brand-bg flex items-center justify-center z-[9999]">
-        <Spinner />
-      </div>
+      <PageSpinner />
     );
   }
 
@@ -398,7 +396,7 @@ const TVPage = () => {
   };
 
   return (
-    <main className="watch-page is-tv fade-in">
+    <main className="watch-page is-tv">
       {/* Ambient blurred backdrop — fills the previously empty side gutters */}
       <div className="wp-ambient" aria-hidden="true">
         <img className="wp-ambient-img" src={ambientUrl} alt="" />
@@ -407,7 +405,7 @@ const TVPage = () => {
 
       <Navbar />
 
-      <div className="wp-shell wp-shell-wide">
+      <div className="wp-shell wp-shell-wide page-body">
 
         {/* ── Top bar ── */}
         <div className="wp-topbar wp-rise" style={{ "--d": "0s" }}>

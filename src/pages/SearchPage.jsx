@@ -246,10 +246,10 @@ const SearchPage = () => {
 
       <Navbar />
 
-      <div className="search-page-wrapper">
+      <div className="search-page-wrapper page-body">
 
         {/* ── Search & Filter card (Updated with bg-surface) ── */}
-        <section className="search-filter-card fade-in bg-surface border border-brand-text/10 rounded-2xl p-6 shadow-xs">
+        <section className="search-filter-card bg-surface border border-brand-text/10 rounded-2xl p-6 shadow-xs">
           <h2 className="search-filter-title text-brand-text">Search</h2>
 
           {/* Text input row */}

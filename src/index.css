@@ -62,6 +62,48 @@
   }
 }
 
+/* ── Page changes (F33, PageTransition.jsx): blocks marked .page-body fade up on arrival and down on leaving.
+   Mark every block of a new page except the navbar and the backgrounds. `backwards`: see .fade-in above. ── */
+.page-body { animation: pageIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.page-leaving .page-body { animation: pageOut 0.16s ease-in forwards; }
+/* Not 0: the browser would skip painting it, and then stall on that when the fade starts */
+.page-arriving .page-body { animation: none; opacity: 0.001; }
+@keyframes pageIn  { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes pageOut { to { opacity: 0; transform: translateY(12px); } }
+
+/* Grid cards arrive one after another, in waves of ten */
+:is(.search-results-grid, .pp-grid, .acc-grid) > .movie-card-new {
+  animation: pageIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--n, 0) * 35ms);
+}
+:is(.search-results-grid, .pp-grid, .acc-grid) > .movie-card-new {
+  &:nth-child(10n + 2) { --n: 1; }
+  &:nth-child(10n + 3) { --n: 2; }
+  &:nth-child(10n + 4) { --n: 3; }
+  &:nth-child(10n + 5) { --n: 4; }
+  &:nth-child(10n + 6) { --n: 5; }
+  &:nth-child(10n + 7) { --n: 6; }
+  &:nth-child(10n + 8) { --n: 7; }
+  &:nth-child(10n + 9) { --n: 8; }
+  &:nth-child(10n + 10) { --n: 9; }
+}
+
+.page-arriving :is(.search-results-grid, .pp-grid, .acc-grid) > .movie-card-new { animation: none; }
+
+/* The old page's snow piles leave with it */
+.snow-piles { transition: opacity 0.4s ease 0.3s; }
+.page-leaving .snow-piles { opacity: 0; transition: opacity 0.12s ease; }
+
+.page-spinner {
+  @apply fixed inset-0 z-40 flex items-center justify-center;
+  animation: fadeIn 0.3s ease 0.25s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-body, .movie-card-new { animation: none !important; }
+  .page-arriving .page-body { opacity: 1; }
+}
+
 @layer utilities {
   @keyframes slideUp {
     0% {
@@ -124,7 +166,7 @@
    ========================================================================== */
 @layer components {
   .pattern {
-    @apply bg-hero-pattern w-full h-screen bg-center bg-cover absolute z-0;
+    @apply bg-hero-pattern w-full h-screen bg-center bg-cover absolute left-0 z-0; /* left-0: Login has side padding, which pushed it past the screen edge */
   }
 
   .footer-img {
@@ -143,7 +185,7 @@
     }
   }
 
-  /* ── New Movie Card ── */
+  /* ── The poster card (MediaCard, F32): the one design for movies and TV shows everywhere ── */
   .movie-card-new {
     @apply cursor-pointer select-none;
   }
@@ -177,7 +219,7 @@
     @apply flex items-center gap-1 text-white text-[11px] sm:text-[15px] font-bold;
   }
 
-  .movie-controls, .tv-controls {
+  .mcn-controls {
     @apply flex items-center gap-2 ml-auto;
   }
 
@@ -710,28 +752,6 @@
 .slider-nav-btn.swiper-button-lock { display: none; }
 .slider-nav-prev { @apply -left-4; }
 .slider-nav-next { @apply -right-4; }
-
-.media-slider-card { @apply cursor-pointer select-none; }
-.media-slider-card-img-wrap { @apply relative overflow-hidden rounded-xl; aspect-ratio: 2/3; }
-.media-slider-card-img-wrap img { @apply w-full h-full object-cover transition-transform duration-400; }
-.media-slider-card:hover .media-slider-card-img-wrap img { @apply scale-120; }
-.media-slider-card-overlay { @apply absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 transition-opacity duration-300 flex items-end; }
-.media-slider-card:hover .media-slider-card-overlay { @apply opacity-100; }
-.media-slider-card-overlay-inner { @apply w-full flex items-center justify-between px-2.5 pb-2.5; }
-.media-card-rating { @apply flex items-center gap-1 text-white text-[12px] sm:text-[15px] font-bold; }
-.media-card-play-btn { @apply bg-indigo-600 hover:bg-indigo-500 text-white p-1.5 rounded-full transition-colors duration-200; }
-.media-type-tag { @apply absolute top-2 right-2 text-[10px] font-bold px-1.5 py-0.5 rounded-md; }
-.media-type-tag-movie { @apply bg-indigo-600/90 text-white; }
-.media-type-tag-tv { @apply bg-amber-700/90 text-white; }
-.media-slider-card-info { @apply mt-2 px-0.5; }
-
-.media-slider-card-title {
-  @apply text-brand-text text-[11px] sm:text-[15px] font-semibold line-clamp-1 leading-snug;
-}
-
-.media-slider-card-meta {
-  @apply flex items-center gap-1.5 mt-0.5 text-muted text-[11px] sm:text-[12px];
-}
 
 /* ==========================================================================
    ADVANCED SEARCH HUB PAGE
@@ -2296,7 +2316,7 @@
 .media-chip-btn.remind-btn.is-on { @apply bg-amber-500/90 border-amber-400 text-white; }
 .ui-icon-btn.remind-btn:disabled, .media-chip-btn.remind-btn:disabled { @apply opacity-60 cursor-wait; }
 
-.media-slider-card-date { @apply font-semibold text-rose-500; }
+.mcn-date { @apply font-semibold text-rose-500; }
 
 @media (prefers-reduced-motion: reduce) {
   .nb-panel, .nav-account-menu { animation: none !important; }

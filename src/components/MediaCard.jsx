@@ -4,13 +4,14 @@ import { useMediaActions } from "../hooks/useMediaActions";
 import { PlaylistMenu, CreatePlaylistModal } from "./AddToPlaylist";
 import { srcSet } from "../utils/tmdbImage";
 import { titlePath } from "../utils/slug";
+import { formatDay } from "../utils/releases";
+import RemindButton from "./RemindButton";
 
 // Per-type differences (D5: MovieCard and TvCard were two copies of this card)
 const TYPES = {
   movie: {
     badge: "Movie",
     badgeClass: "mcn-type-badge",
-    controlsClass: "movie-controls",
     favLabel: "Favorite Movie",
     itemLabel: "movie",
     placeholder: "e.g., Friday Night Thrillers",
@@ -18,7 +19,6 @@ const TYPES = {
   tv: {
     badge: "TV Show",
     badgeClass: "mcn-type-badge mcn-type-badge-tv",
-    controlsClass: "tv-controls",
     favLabel: "Favorite TV Show",
     itemLabel: "TV show",
     placeholder: "e.g., Weekend Binge",
@@ -26,11 +26,12 @@ const TYPES = {
 };
 
 /**
- * Poster card for a movie or TV show (TMDB-shaped `item`).
+ * THE poster card for movies and TV shows, used by every row, grid and list (F32). TMDB-shaped `item`.
+ * `comingSoon` (F13): the release date instead of year and language, plus a 🔔 reminder button.
  * `resume` ({ season, episode }, TV only) comes from Continue Watching: the card shows
  * "S2 · E3" and opens the show at that episode. `note` = an extra line (the role, on person pages).
  */
-const MediaCard = ({ type, item, className = "", resume = null, note = null }) => {
+const MediaCard = ({ type, item, className = "", resume = null, note = null, comingSoon = false }) => {
   const navigate = useNavigate();
   const { isHidden } = useSiteConfig();
   const t = TYPES[type] || TYPES.movie;
@@ -66,7 +67,7 @@ const MediaCard = ({ type, item, className = "", resume = null, note = null }) =
           <img
             src={poster_path ? `https://image.tmdb.org/t/p/w500${poster_path}` : `${import.meta.env.BASE_URL}no-movie.png`}
             srcSet={srcSet(poster_path)}
-            sizes="(min-width: 1024px) 210px, (min-width: 480px) 30vw, 45vw"
+            sizes="(min-width: 1024px) 230px, (min-width: 480px) 30vw, 45vw"
             alt={title}
             loading="lazy"
           />
@@ -83,7 +84,7 @@ const MediaCard = ({ type, item, className = "", resume = null, note = null }) =
                 </span>
               )}
 
-              <div className={t.controlsClass}>
+              <div className="mcn-controls">
                 <button onClick={actions.toggleMenu} className="media-chip-btn" aria-label="Add to Playlist">
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -106,6 +107,10 @@ const MediaCard = ({ type, item, className = "", resume = null, note = null }) =
                     <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
                   </svg>
                 </button>
+
+                {comingSoon && (
+                  <RemindButton variant="chip" knownUpcoming item={{ id, type, title, poster_path }} />
+                )}
 
                 <button className="mcn-play-btn" aria-label="Watch">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
@@ -131,9 +136,15 @@ const MediaCard = ({ type, item, className = "", resume = null, note = null }) =
                 {(year || lang) && <span className="text-gray-600">•</span>}
               </>
             )}
-            {year && <span>{year}</span>}
-            {year && lang && <span className="text-gray-600">•</span>}
-            {lang && <span>{lang}</span>}
+            {comingSoon && date ? (
+              <span className="mcn-date">{type === "tv" ? "Premieres" : "Out"} {formatDay(date)}</span>
+            ) : (
+              <>
+                {year && <span>{year}</span>}
+                {year && lang && <span className="text-gray-600">•</span>}
+                {lang && <span>{lang}</span>}
+              </>
+            )}
           </div>
           {note && <p className="mcn-note" title={note}>{note}</p>}
         </div>

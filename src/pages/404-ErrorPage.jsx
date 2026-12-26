@@ -17,7 +17,7 @@ const ErrorPage = () => {
     <>
       <div className="error-page min-h-screen bg-brand-bg text-brand-text transition-colors duration-300 pt-28 pb-16 px-4 md:px-8 lg:px-12 max-w-[1600px] mx-auto">
         <Navbar />
-        <div className="w-full flex flex-col justify-center items-center animate-slide-up">
+        <div className="w-full flex flex-col justify-center items-center page-body">
           <img
             className="w-[70vw] sm:w-[20vw] "
             src="404-Error3.png"

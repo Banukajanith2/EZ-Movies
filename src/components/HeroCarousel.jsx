@@ -164,7 +164,7 @@ const HeroCarousel = () => {
 
   if (!items.length && failed) {
     return (
-      <section className="hero-section">
+      <section className="hero-section page-body">
         <div className="hero-swiper relative overflow-hidden bg-surface flex items-center justify-center">
           <div className="load-error" role="alert">
             <p>Couldn&apos;t load trending titles.</p>
@@ -179,7 +179,7 @@ const HeroCarousel = () => {
 
   if (!items.length) {
     return (
-      <section className="hero-section">
+      <section className="hero-section page-body">
         <div className="hero-swiper relative overflow-hidden bg-surface animate-pulse">
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
           <div className="absolute bottom-0 left-0 right-0 px-5 sm:px-10 pb-12 sm:pb-16 max-w-2xl">
@@ -202,7 +202,7 @@ const HeroCarousel = () => {
   }
 
   return (
-    <section className="hero-section" ref={viewRef}>
+    <section className="hero-section page-body" ref={viewRef}>
       <div className="relative">
         <Swiper
           modules={[Navigation, Pagination, Autoplay, EffectFade]}

@@ -173,7 +173,7 @@ const BrowsePage = ({ type }) => {
 
       <Navbar />
 
-      <div className="browse-page-wrapper">
+      <div className="browse-page-wrapper page-body">
         <div className="flex justify-end mb-4 lg:hidden">
           <button
             onClick={() => setMobileFiltersOpen(true)}

@@ -259,7 +259,7 @@ const Account = () => {
   return (
     <div className="bg-brand-bg text-brand-text min-h-screen transition-colors duration-300">
       <Navbar />
-      <div className="acc-page fade-in">
+      <div className="acc-page page-body">
         {/* ── Profile banner ── */}
         <section className="acc-hero">
           <div className="acc-hero-bg" aria-hidden="true">
@@ -461,7 +461,7 @@ const Account = () => {
           )}
         </section>
       </div>
-      <div className="acc-footer"><Footer minimal /></div>
+      <div className="acc-footer page-body"><Footer minimal /></div>
     </div>
   );
 };

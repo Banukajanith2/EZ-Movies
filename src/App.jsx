@@ -29,7 +29,7 @@ const App = () => {
   const upcomingRef = useRef(null);
 
   return (
-    <main className="select-none fade-in home-page">
+    <main className="select-none home-page">
       {/* Background pattern */}
       <div className="pattern" />
       <div className="footer-img" />
@@ -41,7 +41,7 @@ const App = () => {
       <HeroCarousel />
 
       {/* Content sections */}
-      <div className="home-content-wrapper">
+      <div className="home-content-wrapper page-body">
 
         {/* Continue Watching (logged-in users only) */}
         <ContinueWatchingRow />

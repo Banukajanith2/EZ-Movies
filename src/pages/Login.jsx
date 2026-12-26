@@ -78,7 +78,7 @@ const Login = () => {
       <div className="pattern" />
 
       {/* Card is centred in the space left over above the footer */}
-      <div className="flex-1 flex items-center justify-center py-10">
+      <div className="page-body flex-1 flex items-center justify-center py-10">
       {/* Container now uses 'bg-surface' for theme-aware background */}
       <div className="bg-surface backdrop-blur-md border border-brand-text/10 p-8 lg:mt-[95px] rounded-2xl w-full max-w-md shadow-2xl z-10">
         <h2 className="text-2xl font-bold text-brand-text text-center mb-6">

@@ -1,8 +1,9 @@
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Route } from 'react-router-dom';
 import { Suspense, lazy } from 'react';
 import App from './App.jsx';
 import PageLoad from './components/PageLoad.jsx';
+import PageTransition from './components/PageTransition.jsx';
 import Spinner from './components/Spinner.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import KeyedBySlug from './components/KeyedBySlug.jsx';
@@ -28,6 +29,13 @@ const Account = lazy(() => import('./pages/Account.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 const SharedPlaylistPage = lazy(() => import('./pages/SharedPlaylistPage.jsx'));
 
+// Fetch the main pages' code once the first page has settled, so opening them is instant (F33)
+window.addEventListener('load', () => setTimeout(() => {
+  [
+    () => import('./pages/MoviesPage.jsx'), () => import('./pages/TVShowsPage.jsx'), () => import('./pages/SearchPage.jsx'),
+    () => import('./pages/MoviePage.jsx'), () => import('./pages/TVPage.jsx'),
+  ].forEach((load) => load().catch(() => {}));
+}, 3000));
 
 createRoot(document.getElementById('root')).render(
   <ErrorBoundary>
@@ -44,7 +52,7 @@ createRoot(document.getElementById('root')).render(
             {/* Without a fallback, navigating to any lazy route renders nothing
                 until its chunk lands. */}
             <Suspense fallback={<div className="route-fallback"><Spinner /></div>}>
-              <Routes>
+              <PageTransition>
                 <Route path='/'           element={<App />} />
                 <Route path='/movies'      element={<MoviesPage />} />
                 <Route path='/tv-shows'    element={<TVShowsPage />} />
@@ -58,7 +66,7 @@ createRoot(document.getElementById('root')).render(
                 <Route path='/playlist/:shareId' element={<SharedPlaylistPage />} />
                 <Route path='/404-Error'   element={<ErrorPage />} />
                 <Route path='*'            element={<ErrorPage />} />
-              </Routes>
+              </PageTransition>
             </Suspense>
           </PageLoad>
         </ToastProvider>

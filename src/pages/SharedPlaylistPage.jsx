@@ -98,7 +98,7 @@ const SharedPlaylistPage = () => {
   return (
     <div className="bg-brand-bg text-brand-text min-h-screen transition-colors duration-300">
       <Navbar />
-      <div className="acc-page fade-in">
+      <div className="acc-page page-body">
         {status === "loading" ? (
           <section className="acc-panel">
             <div className="spl-skel-head" aria-hidden="true" />

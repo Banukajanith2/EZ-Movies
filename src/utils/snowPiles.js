@@ -16,7 +16,7 @@
  * - The page is scanned a few times a second; surfaces are measured every frame, so piles follow
  *   sliders. A canvas is only redrawn when something on it changed (plain scrolling redraws nothing).
  */
-const CARDS = ".media-slider-card-img-wrap, .mcn-img-wrap";
+const CARDS = ".mcn-img-wrap";
 const PANELS = ".wp-player, .td, .wp-rail > .wp-card";
 const NAVBAR = ".main-navbar-inner";
 // Never drawn over: a player that has started and, for snow falling off the navbar, the menus that open from it

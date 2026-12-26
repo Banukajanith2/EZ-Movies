@@ -9,7 +9,7 @@ import { useSiteConfig } from "../context/SiteConfigContext";
 import { profileSrcSet } from "../utils/tmdbImage";
 import { usePageMeta } from "../hooks/usePageMeta";
 
-import Spinner from "../components/Spinner";
+import PageSpinner from "../components/PageSpinner";
 import Navbar from "../components/Navbar";
 import MediaCard from "../components/MediaCard";
 import ShareButton from "../components/ShareButton";
@@ -112,9 +112,7 @@ const PersonPage = () => {
 
   if (loading) {
     return (
-      <div className="fixed inset-0 bg-brand-bg flex items-center justify-center z-[9999]">
-        <Spinner />
-      </div>
+      <PageSpinner />
     );
   }
 
@@ -159,10 +157,10 @@ const PersonPage = () => {
   const bioIsLong = bio && bio.length > 600;
 
   return (
-    <main className="watch-page is-movie fade-in">
+    <main className="watch-page is-movie">
       <Navbar />
 
-      <div className="wp-shell">
+      <div className="wp-shell page-body">
         <div className="wp-topbar wp-rise" style={{ "--d": "0s" }}>
           <button className="wp-back" onClick={() => navigate(-1)}>
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
