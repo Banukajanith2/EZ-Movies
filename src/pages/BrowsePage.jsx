@@ -4,7 +4,7 @@ import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 import { excludeNewsAndTalk } from "../utils/newsTalk";
 import { isoDay } from "../utils/releases";
-import { parseYearRange, WATCH_REGION } from "../constants/filters";
+import { parseYearRange, providerIds, WATCH_REGION } from "../constants/filters";
 import Navbar from "../components/Navbar";
 import MediaCard from "../components/MediaCard";
 import { MovieCardSkeletonGrid } from "../components/MovieCardSkeleton";
@@ -80,7 +80,7 @@ const buildDiscoverUrl = (type, { category, page, selectedGenres, selectedProvid
   if (type === "tv") excludeNewsAndTalk(url, selectedGenres);
   if (selectedGenres.length) url.searchParams.set("with_genres", selectedGenres.join(","));
   if (selectedProviders.length) {
-    url.searchParams.set("with_watch_providers", selectedProviders.join("|"));
+    url.searchParams.set("with_watch_providers", selectedProviders.flatMap(providerIds).join("|"));
     url.searchParams.set("watch_region", WATCH_REGION);
   }
   if (language) url.searchParams.set("with_original_language", language);

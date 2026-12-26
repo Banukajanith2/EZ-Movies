@@ -79,16 +79,20 @@ export const parseYearRange = (value) => {
   return { gte: "", lte: "" };
 };
 
-/* TMDB watch-provider IDs, watch_region "US" — curated set of major streaming services. */
+/* Major streaming services (F36). `id` = TMDB watch-provider id, also what the URL carries. `ids` = every id to
+   ask TMDB for: Paramount+ moved from 531 (now nearly empty) to one id per plan. */
 export const PROVIDERS = [
   { id: 8,    name: "Netflix" },
-  { id: 9,    name: "Amazon Prime Video" },
+  { id: 9,    name: "Prime Video" },
   { id: 337,  name: "Disney+" },
+  { id: 350,  name: "Apple TV" },
+  { id: 1899, name: "HBO Max" },
   { id: 15,   name: "Hulu" },
-  { id: 350,  name: "Apple TV+" },
-  { id: 1899, name: "Max" },
-  { id: 531,  name: "Paramount+" },
+  { id: 531,  name: "Paramount+", ids: [2303, 2616, 531] },
   { id: 386,  name: "Peacock" },
 ];
+
+/** All TMDB ids behind one PROVIDERS id. */
+export const providerIds = (id) => PROVIDERS.find((p) => p.id === id)?.ids || [id];
 
 export const WATCH_REGION = "US";

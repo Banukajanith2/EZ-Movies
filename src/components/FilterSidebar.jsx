@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LANGUAGES, RATINGS, YEAR_RANGES, PROVIDERS, parseYearRange } from "../constants/filters";
+import { LANGUAGES, RATINGS, YEAR_RANGES, PROVIDERS, WATCH_REGION, parseYearRange, providerIds } from "../constants/filters";
+import { API_BASE_URL } from "../constants/tmdbapicall";
+import { tmdbJson } from "../utils/tmdbFetch";
 
 /* ── Small building blocks ─────────────────────────────────── */
 
@@ -36,6 +38,35 @@ const Chip = ({ active, onClick, children }) => (
     {children}
   </button>
 );
+
+/** Streaming services as logo tiles. The logos come from TMDB, so a rebrand shows up by itself; until then (or on error) an initial. */
+const ProviderTiles = ({ selected, onToggle }) => {
+  const [logos, setLogos] = useState({});
+  useEffect(() => {
+    const controller = new AbortController();
+    tmdbJson(`${API_BASE_URL}/watch/providers/tv?watch_region=${WATCH_REGION}&language=en-US`, { signal: controller.signal })
+      .then((data) => setLogos(Object.fromEntries((data.results || []).map((p) => [p.provider_id, p.logo_path]))))
+      .catch(() => { /* silent: the names are enough */ });
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <div className="fs-providers">
+      {PROVIDERS.map((p) => {
+        const logo = providerIds(p.id).map((id) => logos[id]).find(Boolean);
+        const active = selected.includes(p.id);
+        return (
+          <button type="button" key={p.id} className={`fs-provider ${active ? "is-active" : ""}`} onClick={() => onToggle(p.id)} aria-pressed={active}>
+            <span className="fs-provider-logo">
+              {logo ? <img src={`https://image.tmdb.org/t/p/w92${logo}`} alt="" /> : p.name[0]}
+            </span>
+            <span className="fs-provider-name">{p.name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 const CloseIcon = ({ className = "w-3 h-3" }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className={className} aria-hidden="true">
@@ -195,6 +226,11 @@ const FilterSidebar = ({
         )}
       </Section>
 
+      <Section title="Streaming on" count={selectedProviders.length} filterKey="providers">
+        <ProviderTiles selected={selectedProviders} onToggle={onToggleProvider} />
+        <p className="fs-note">Availability in the US.</p>
+      </Section>
+
       <Section title="Release year" count={yearRange ? 1 : 0} filterKey="year">
         <div className="fs-chips">
           {YEAR_RANGES.map((y) => (
@@ -221,18 +257,7 @@ const FilterSidebar = ({
         </div>
       </Section>
 
-      {/* Less-used sections start collapsed unless they hold an active filter */}
-      <Section title="Streaming on" count={selectedProviders.length} defaultOpen={selectedProviders.length > 0} filterKey="providers">
-        <div className="fs-chips">
-          {PROVIDERS.map((p) => (
-            <Chip key={p.id} active={selectedProviders.includes(p.id)} onClick={() => onToggleProvider(p.id)}>
-              {p.name}
-            </Chip>
-          ))}
-        </div>
-        <p className="fs-note">Availability in the US.</p>
-      </Section>
-
+      {/* Less used: starts collapsed unless it holds an active filter */}
       <Section title="Original language" count={language ? 1 : 0} defaultOpen={!!language} filterKey="language">
         <select value={language} onChange={(e) => onLanguageChange(e.target.value)} className="fs-select" aria-label="Original language">
           <option value="">Any language</option>
