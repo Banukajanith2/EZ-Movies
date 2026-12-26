@@ -91,8 +91,8 @@ const ContinueWatchingRow = () => {
                 <SwiperSlide key={`${item.type}-${item.id}`}>
                   <div className="cw-card">
                     {item.type === "tv" ? (
-                      <TvCard tvShow={adapted} resume={item.season ? { season: item.season, episode: item.episode } : null} />
-                    ) : <MovieCard movie={adapted} />}
+                      <TvCard design="classic" tvShow={adapted} resume={item.season ? { season: item.season, episode: item.episode } : null} />
+                    ) : <MovieCard design="classic" movie={adapted} />}
                     <button
                       type="button"
                       className="cw-remove"

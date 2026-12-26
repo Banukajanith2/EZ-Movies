@@ -165,7 +165,7 @@ const MediaSlider = ({ title, endpoint, accentColor = "indigo", sectionRef, comi
           >
             {items.map((item) => (
               <SwiperSlide key={`${currentUser?.uid || "guest"}-${item.id}`}>
-                <MediaCard type={item.media_type} item={item} comingSoon={comingSoon} />
+                <MediaCard type={item.media_type} item={item} comingSoon={comingSoon} design="classic" />
               </SwiperSlide>
             ))}
           </Swiper>

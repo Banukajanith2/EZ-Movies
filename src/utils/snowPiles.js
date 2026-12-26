@@ -12,11 +12,13 @@
  * - Every surface has a height per column. Snow POPS in: a whole little bit (a lens of ~30 px) appears
  *   at a random spot in one frame, then nothing moves until the next one. Separate bits first, then the
  *   gaps fill up and bits stack to the maximum. Never animate the growth (owner: "pop pop pop", not smooth).
+ * - Grid cards have the rating in a bump sticking out of the middle of their top edge: the snow follows that bump
+ *   (piles on both sides, only a thin cap on the bump) and never covers the number (owner).
  * - Nothing is drawn over a playing video, open menus or anything covering a surface.
  * - The page is scanned a few times a second; surfaces are measured every frame, so piles follow
  *   sliders. A canvas is only redrawn when something on it changed (plain scrolling redraws nothing).
  */
-const CARDS = ".mcn-img-wrap";
+const CARDS = ".mc-edge, .mcn-img-wrap";
 const PANELS = ".wp-player, .td, .wp-rail > .wp-card";
 const NAVBAR = ".main-navbar-inner";
 // Never drawn over: a player that has started and, for snow falling off the navbar, the menus that open from it
@@ -61,13 +63,29 @@ function createSurface(el, kind) {
   };
 }
 
+/** Raises the surface over the bump of a grid card, with a thin cap there. */
+function followBump(s) {
+  const bump = s.el.parentElement?.querySelector(":scope > .mc-bump");
+  if (!bump) return;
+  const half = bump.offsetWidth / 2;
+  const round = bump.offsetHeight / 2;
+  for (let i = 0; i < s.base.length; i++) {
+    const edge = half - Math.abs(i * s.step - s.width / 2);
+    if (edge < 0) continue;
+    const curve = edge < round ? round - Math.sqrt(round ** 2 - (round - edge) ** 2) : 0;
+    s.base[i] = Math.min(0, bump.offsetTop + curve);
+    s.max[i] = Math.min(s.max[i], 4);
+    s.drip[i] = Math.min(s.drip[i], 1.5);
+  }
+}
+
 /** (Re)builds the columns when the surface gets a new width; keeps the snow it already has. */
 function fitColumns(s, width) {
   const count = Math.max(4, Math.round(width / COLUMN) + 1);
   const old = s.depth;
   const nav = s.kind === "nav";
   const top = nav ? 11 : s.kind === "card" ? 15 * s.size : 12; // highest point, px (owner: 15 for the largest card pile)
-  const radius = nav ? 0 : s.kind === "card" ? 12 : 18;
+  const radius = nav ? 0 : s.kind === "card" ? parseFloat(getComputedStyle(s.el).borderTopLeftRadius) || 12 : 18;
   const hills = smoothNoise(count, 15);
   const lumps = smoothNoise(count, 7);
   s.width = width;
@@ -86,6 +104,7 @@ function fitColumns(s, width) {
   if (s.kind === "card") {
     const scale = top / Math.max(...s.max); // so the peak really is `top`
     s.max = s.max.map((m) => m * scale);
+    followBump(s);
   }
   s.depth = s.max.map((m, i) =>
     old.length ? Math.min(m, old[Math.round((i / (count - 1)) * (old.length - 1))]) : 0
@@ -224,7 +243,7 @@ export function createSnowPiles(pageCanvas, navCanvas) {
     const right = Math.min(x + width, s.clip?.[1] ?? view.width, view.width);
     const py = Math.min(y + 14, bottom - 2);
     if (py < 0 || py >= view.height || right - left < 8) return false;
-    const host = s.kind === "nav" ? s.el.closest(".main-navbar") : s.el;
+    const host = s.kind === "nav" ? s.el.closest(".main-navbar") : s.el.closest(".mc") ?? s.el;
     return [0.2, 0.5, 0.8].some((f) => {
       const hit = document.elementFromPoint(left + (right - left) * f, py);
       // The navbar doesn't count: it lies over the page's snow anyway

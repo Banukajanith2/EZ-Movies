@@ -6,13 +6,12 @@ import { API_BASE_URL } from "../constants/tmdbapicall";
 import { tmdbJson } from "../utils/tmdbFetch";
 import { CREDIT_SORTS, personRole, sortCredits, splitCredits } from "../utils/people";
 import { useSiteConfig } from "../context/SiteConfigContext";
-import { profileSrcSet } from "../utils/tmdbImage";
 import { usePageMeta } from "../hooks/usePageMeta";
 
 import PageSpinner from "../components/PageSpinner";
 import Navbar from "../components/Navbar";
 import MediaCard from "../components/MediaCard";
-import ShareButton from "../components/ShareButton";
+import PersonDetails from "../components/PersonDetails";
 import Footer from "../components/Footer";
 import BackToTop from "../components/BackToTop";
 
@@ -52,7 +51,6 @@ const PersonPage = () => {
   const [loading, setLoading] = useState(true);
   // The intro splash waits for this (P1)
   usePageReady(!loading);
-  const [bioExpanded, setBioExpanded] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
   const { isHidden } = useSiteConfig();
   // Tab and sort live in the URL, so Back from a movie returns to the same list
@@ -85,7 +83,6 @@ const PersonPage = () => {
   useEffect(() => {
     if (!personId) return;
     setLoading(true);
-    setBioExpanded(false);
     window.scrollTo({ top: 0 });
 
     const controller = new AbortController();
@@ -144,17 +141,18 @@ const PersonPage = () => {
     );
   };
 
+  // Best known first, from the work they're known for (acting, directing or creating)
+  const ownCredits = credits[ownWork]?.length ? credits[ownWork] : [...credits.movie, ...credits.tv];
+  const knownFor = sortCredits(ownCredits, "popular").slice(0, 3);
+
+  const born = formatDate(person.birthday);
+  const died = formatDate(person.deathday);
   const facts = [
-    { key: "Known for", value: person.known_for_department && personRole(person.known_for_department) },
-    { key: "Born", value: formatDate(person.birthday) },
-    { key: "Died", value: formatDate(person.deathday) },
-    { key: age != null && !person.deathday ? "Age" : null, value: age != null ? `${age}` : null },
+    { key: "Born", value: born && (age != null && !died ? `${born} (age ${age})` : born) },
+    { key: "Died", value: died && (age != null ? `${died} (aged ${age})` : died) },
     { key: "From", value: person.place_of_birth },
     { key: "Credits", value: titleCount || null },
-  ].filter((f) => f.key && f.value);
-
-  const bio = person.biography?.trim();
-  const bioIsLong = bio && bio.length > 600;
+  ];
 
   return (
     <main className="watch-page is-movie">
@@ -175,58 +173,13 @@ const PersonPage = () => {
           </div>
         </div>
 
-        <section className="person-header wp-rise" style={{ "--d": "0.06s" }}>
-          <div className="person-portrait">
-            {person.profile_path ? (
-              <img
-                src={`https://image.tmdb.org/t/p/h632${person.profile_path}`}
-                srcSet={profileSrcSet(person.profile_path)}
-                sizes="(min-width: 1024px) 260px, (min-width: 640px) 200px, 45vw"
-                alt={person.name}
-              />
-            ) : (
-              <span className="person-portrait-fallback">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.2} stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                </svg>
-              </span>
-            )}
-          </div>
-
-          <div className="wp-info">
-            <h1 className="wp-title">{person.name}</h1>
-
-            {facts.length > 0 && (
-              <div className="wp-facts">
-                {facts.map((fact) => (
-                  <div className="wp-fact" key={fact.key}>
-                    <p className="wp-fact-k">{fact.key}</p>
-                    <p className="wp-fact-v">{fact.value}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {bio ? (
-              <>
-                <p className={`wp-overview whitespace-pre-line ${bioIsLong && !bioExpanded ? "line-clamp-6" : ""}`}>
-                  {bio}
-                </p>
-                {bioIsLong && (
-                  <button className="review-toggle" onClick={() => setBioExpanded((v) => !v)}>
-                    {bioExpanded ? "Show less" : "Read full biography"}
-                  </button>
-                )}
-              </>
-            ) : (
-              <p className="wp-overview">No biography available.</p>
-            )}
-
-            <div className="wp-actions">
-              <ShareButton className="ui-icon-btn" />
-            </div>
-          </div>
-        </section>
+        <PersonDetails
+          key={person.id}
+          person={person}
+          role={personRole(person.known_for_department)}
+          knownFor={knownFor}
+          facts={facts}
+        />
 
         <section className="mt-10 wp-rise" style={{ "--d": "0.14s" }}>
           {tabs.length === 0 ? (

@@ -185,7 +185,7 @@
     }
   }
 
-  /* ── The poster card (MediaCard, F32): the one design for movies and TV shows everywhere ── */
+  /* ── Slider card (MediaCard "classic"), also people and playlists. The grid card is `mc-`, at the end of this file ── */
   .movie-card-new {
     @apply cursor-pointer select-none;
   }
@@ -788,7 +788,7 @@
 }
 
 .search-filter-row { @apply flex flex-wrap gap-3 items-end; }
-.search-results-grid { @apply mt-6 grid gap-4; grid-template-columns: repeat(2, 1fr); }
+.search-results-grid { @apply mt-6 grid gap-x-4 gap-y-6; grid-template-columns: repeat(2, 1fr); }
 
 @media (min-width: 480px) { .search-results-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 768px) { .search-results-grid { grid-template-columns: repeat(4, 1fr); } }
@@ -1409,33 +1409,10 @@
 .td-fact dt { @apply text-[10px] font-semibold uppercase tracking-[0.12em] text-muted; }
 .td-fact dd { @apply mt-1 text-sm font-semibold text-brand-text truncate; }
 
-.wp-info { @apply min-w-0; }
-
-/* Overrides the global centered `h1` base style */
-.wp-title {
-  @apply text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-brand-text;
-  line-height: 1.06;
-  text-align: left;
-  margin-inline: 0;
-  max-width: none;
-}
-
 .wp-overview {
   @apply mt-5 text-sm sm:text-[15px] leading-relaxed text-muted;
   max-width: 68ch;
 }
-
-.wp-facts { @apply grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6; }
-
-.wp-fact {
-  @apply rounded-xl border border-brand-text/10 px-3 py-2.5;
-  background: color-mix(in srgb, var(--surface) 60%, transparent);
-}
-.wp-fact-k { @apply text-[10px] uppercase tracking-[0.12em] text-muted; }
-.wp-fact-v { @apply text-sm font-semibold text-brand-text mt-1 truncate; }
-
-.wp-actions { @apply flex flex-wrap items-center gap-2.5 mt-6 relative; }
-
 
 .ui-icon-btn {
   @apply h-10 w-10 shrink-0 grid place-items-center rounded-full border border-brand-text/10 bg-brand-text/5 text-brand-text cursor-pointer;
@@ -1978,25 +1955,25 @@
 /* ==========================================================================
    PERSON PAGE
    ========================================================================== */
-.person-header {
-  @apply grid gap-6 mt-2;
-  grid-template-columns: minmax(0, 1fr);
+/* The person card (PersonDetails.jsx, F35) = the title details card (.td) + these */
+.pd > :not(.pd-scene) { position: relative; }
+/* A scene from their best-known title, fading out towards the text */
+.pd-scene { @apply pointer-events-none absolute inset-0 overflow-hidden; border-radius: inherit; }
+.pd-scene img {
+  @apply absolute right-0 top-0 h-full w-full object-cover sm:w-3/5;
+  opacity: 0.12; /* the biography runs over it */
+  mask-image: linear-gradient(to left, #000 10%, transparent 95%);
 }
-@media (min-width: 640px) {
-  .person-header { grid-template-columns: 200px minmax(0, 1fr); gap: 32px; }
-}
-@media (min-width: 1024px) {
-  .person-header { grid-template-columns: 260px minmax(0, 1fr); gap: 40px; }
-}
-
-.person-portrait {
-  @apply relative rounded-2xl overflow-hidden border border-brand-text/10 bg-surface grid place-items-center mx-auto sm:mx-0 w-40 sm:w-full;
-  aspect-ratio: 2 / 3;
-  box-shadow: 0 30px 60px -35px rgba(0, 0, 0, 0.8);
-}
-.person-portrait img { @apply w-full h-full object-cover; }
-.person-portrait-fallback { @apply text-muted; }
-.person-portrait-fallback svg { @apply w-16 h-16; }
+.dark .pd-scene img { opacity: 0.2; }
+@media (max-width: 639px) { .pd .td-fact dd { white-space: normal; } }
+.pd-mini { @apply w-[84px] shrink-0 overflow-hidden rounded-xl border border-brand-text/10 bg-brand-text/5 sm:hidden; aspect-ratio: 2/3; }
+.pd-mini img { @apply h-full w-full object-cover; }
+.pd-fallback { @apply grid h-full w-full place-items-center text-muted; }
+.pd-fallback svg { @apply w-2/5; }
+.pd .td-top { @apply flex-row items-start gap-4; }
+.pd-known { @apply mt-2 text-sm text-muted; }
+.pd-known a { @apply font-semibold text-brand-text/85 transition-colors; }
+.pd-known a:hover { color: var(--wp-accent); }
 
 /* ==========================================================================
    FILTER SIDEBAR (fs-) — Movies / TV Shows browse pages
@@ -2726,7 +2703,7 @@
 .acc-seg { @apply inline-flex flex-wrap gap-1 rounded-xl p-1 bg-brand-text/5; }
 .acc-seg-btn { @apply rounded-lg px-3 py-1.5 text-xs font-semibold text-muted cursor-pointer transition-colors duration-150 hover:text-brand-text; }
 .acc-seg-btn.is-on { @apply text-white; background: var(--accent); }
-.acc-grid { @apply grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6; }
+.acc-grid { @apply grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6; }
 
 /* Empty state */
 .acc-empty { @apply flex flex-col items-center gap-2 rounded-2xl border border-dashed border-brand-text/15 px-6 py-14 text-center; }
@@ -2839,3 +2816,60 @@
 /* Director / creator names in Cast & Crew */
 .cast-maker { @apply font-medium underline underline-offset-4 transition-colors duration-200; text-decoration-color: color-mix(in srgb, var(--brand-text) 25%, transparent); }
 .cast-maker:hover, .cast-maker:focus-visible { color: var(--accent); text-decoration-color: currentColor; outline: none; }
+
+/* ==========================================================================
+   The grid card (MediaCard.jsx "frame", F34): Movies, TV Shows, Search, person pages, favorites, playlists.
+   The rating sits in a bump on the top edge; the outline never lights up (owner). Hover effects only where a
+   pointer can hover: on a phone they would swallow the first tap.
+   ========================================================================== */
+.mc { --c: var(--accent); position: relative; }
+.mc.is-tv { --c: #b45309; }
+
+.mc-pic > img { @apply h-full w-full object-cover; }
+.mc .mcn-title { @apply text-white; }
+.mc .mcn-meta { @apply mt-0.5 gap-1 overflow-hidden whitespace-nowrap text-[11px] sm:text-[13px]; color: #c9cbdc; }
+.mc .mcn-note { color: #c9cbdc; }
+.mcn-dot { @apply text-gray-600; }
+.mc .mcn-dot { color: inherit; }
+.mc-tag { @apply inline-block rounded-md px-[7px] py-0.5 text-[10px] font-bold leading-normal tracking-[0.04em] text-white; background: var(--c); }
+
+.mc-btns { @apply flex items-center gap-1.5 pt-2.5; }
+.mc-play { @apply border-transparent text-white; background: var(--c); }
+.mc-play:hover { background: var(--c); filter: brightness(1.18); }
+.mc-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s; }
+.mc-more > div { @apply min-h-0 overflow-hidden; }
+
+.mc-edge {
+  @apply rounded-[20px] p-1;
+  background: color-mix(in srgb, var(--brand-text) 13%, var(--brand-bg));
+}
+.mc-pic { @apply relative overflow-hidden rounded-2xl; aspect-ratio: 3/4; border: 3px solid var(--brand-bg); background: color-mix(in srgb, var(--brand-text) 10%, var(--brand-bg)); }
+.mc-pic > img { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mc-shade { @apply absolute inset-0; background: linear-gradient(to top, rgba(3, 0, 20, 0.96) 6%, rgba(3, 0, 20, 0.62) 28%, transparent 56%); }
+.mc-shade::after { content: ""; @apply absolute inset-0 opacity-0; background: linear-gradient(to top, rgba(3, 0, 20, 0.95) 22%, rgba(3, 0, 20, 0.7) 44%, transparent 72%); transition: opacity 0.35s; }
+.mc-bump {
+  @apply absolute left-1/2 top-[-9px] z-[2] flex -translate-x-1/2 items-center gap-1 rounded-full px-2.5 py-[3px] text-[12px] font-extrabold leading-normal text-brand-text sm:text-[13px];
+  background: var(--brand-bg);
+  border: 2px solid color-mix(in srgb, var(--brand-text) 18%, var(--brand-bg));
+}
+.mc-bump svg { @apply h-3 w-3; }
+.mc-low .mc-tag { @apply mb-1.5; }
+.mc-low { @apply absolute inset-x-2.5 bottom-2.5 sm:inset-x-3 sm:bottom-3; }
+.mc-low .mcn-title { @apply text-[13px] font-bold sm:text-[16px]; }
+
+@media (hover: hover) {
+  .mc:hover .mc-more { grid-template-rows: 1fr; opacity: 1; }
+  .mc:hover .mc-shade::after { opacity: 1; }
+  .mc:hover .mc-pic > img { transform: scale(1.07); }
+}
+/* Its playlist menu's click-away layer has to lie over the other cards */
+.mc.is-open { z-index: 4; }
+/* Keyboard users, and while the playlist menu is open */
+.mc:has(:focus-visible) .mc-more, .mc.is-open .mc-more { grid-template-rows: 1fr; opacity: 1; }
+.mc:is(:has(:focus-visible), .is-open) .mc-shade::after { opacity: 1; }
+
+.mc-skel { @apply rounded-[20px]; aspect-ratio: 3/3.95; background: color-mix(in srgb, var(--brand-text) 10%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-more, .mc-pic > img { transition: none !important; transform: none !important; }
+}

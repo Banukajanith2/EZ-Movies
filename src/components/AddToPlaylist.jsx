@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 const PlusIcon = () => (
@@ -11,13 +12,25 @@ const PlusIcon = () => (
  * `actions` comes from useMediaActions(); `className` positions the menu (it is `absolute`).
  */
 export const PlaylistMenu = ({ actions, className = "" }) => {
-  if (!actions.menuOpen) return null;
-  const { playlists, loadingPlaylists } = actions;
+  const { menuOpen, closeMenu, playlists, loadingPlaylists } = actions;
+  const menuRef = useRef(null);
+
+  // In a slider the click-away layer only covers the row (Swiper's transform traps it), so listen on the page too
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e) => {
+      if (!menuRef.current?.parentElement.contains(e.target)) closeMenu();
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [menuOpen, closeMenu]);
+
+  if (!menuOpen) return null;
 
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); actions.closeMenu(); }} />
-      <div className={`ui-menu absolute ${className}`} onClick={(e) => e.stopPropagation()}>
+      <div ref={menuRef} className={`ui-menu absolute ${className}`} onClick={(e) => e.stopPropagation()}>
         <button type="button" onClick={actions.openCreate} className="ui-menu-new">
           <PlusIcon />
           Make a new playlist
