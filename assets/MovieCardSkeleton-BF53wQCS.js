@@ -1,0 +1,1 @@
+import{j as e}from"./react-DAsCt-IR.js";const a=()=>e.jsx("div",{className:"mc-skel animate-pulse"}),m=({count:s=20})=>e.jsx(e.Fragment,{children:Array.from({length:s}).map((o,r)=>e.jsx(a,{},r))});export{m as M};
